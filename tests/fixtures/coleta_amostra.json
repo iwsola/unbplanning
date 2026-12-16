@@ -1,0 +1,17 @@
+{"coletado_em": "2026-12-16T18:20:00Z", "ano": 2026, "periodo": 2,
+ "curriculos": [{"curso_id": 414599, "curriculo_id": 21913495, "ativo": true, "codigo": "1856/4",
+   "matriz": "CIÊNCIA DA COMPUTAÇÃO/CIC - Bacharelado - Presencial - D", "vigor": "2026.2",
+   "ch_total_minima": 3210, "ch_optativa_minima": 780,
+   "componentes": [
+     {"codigo": "CIC0004", "nome": "ALGORITMOS E PROGRAMAÇÃO DE COMPUTADORES", "ch": 90, "tipo": "obrigatoria", "nivel": 1},
+     {"codigo": "CIC0002", "nome": "FUNDAMENTOS TEÓRICOS DA COMPUTAÇÃO", "ch": 60, "tipo": "obrigatoria", "nivel": 2},
+     {"codigo": "CIC0133", "nome": "PROGRAMACAO FUNCIONAL", "ch": 60, "tipo": "optativa", "nivel": null}]}],
+ "departamentos": [{"depto_id": 508, "depto": "DEPTO CIÊNCIAS DA COMPUTAÇÃO - BRASÍLIA", "ano": 2026, "periodo": 2,
+   "turmas": [
+     {"componente": "CIC0002", "nome": "FUNDAMENTOS TEÓRICOS DA COMPUTAÇÃO", "turma": "01", "ano_periodo": "2026.2",
+      "docente": "MARIA EMILIA MACHADO TELLES WALTER (60h)", "horario": "24T45", "inicio": "10/08/2026", "fim": "14/12/2026",
+      "vagas_ofertadas": 50, "vagas_ocupadas": 33, "local": "PJC BT 077"},
+     {"componente": "CIC0004", "nome": "ALGORITMOS E PROGRAMAÇÃO DE COMPUTADORES", "turma": "10", "ano_periodo": "2026.2",
+      "docente": "LUCAS URSULINO BOAVENTURA (90h)", "horario": "2M5 7M1234 2T1", "inicio": "10/08/2026", "fim": "14/12/2026",
+      "vagas_ofertadas": 80, "vagas_ocupadas": 62, "local": "FCTE - S10"}]}],
+ "erros": []}
