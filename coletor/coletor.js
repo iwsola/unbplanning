@@ -1,0 +1,216 @@
+// Coletor do SIGAA (UnB) para rodar no navegador, numa aba já aberta em
+// https://sigaa.unb.br/sigaa/public/turmas/listar.jsf
+//
+// Ele usa as mesmas páginas públicas que uma pessoa usaria, uma requisição
+// por vez e com pausa entre elas, e no fim baixa um arquivo JSON que o
+// importador (python -m extrator --json ...) grava no banco SQLite.
+//
+// Exemplo (cole no console da aba):
+//   await SIGAA.coletar({
+//     cursos: [414599, 414610],     // ids de curso (veja a tabela curso do banco)
+//     deptos: 'graduacao',          // ou uma lista de ids do dropdown, ex.: [508, 443]
+//     ano: 2026, periodo: 2,
+//   });                             // baixa sigaa-2026-2.json
+//
+// Para acrescentar cursos depois, rode de novo só com os cursos novos
+// (deptos: []) e importe o JSON: o importador atualiza sem duplicar.
+
+window.SIGAA = (() => {
+  const PAUSA_MS = 2500;
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  const limpa = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const progresso = { etapa: '', feitos: 0, total: 0, erros: [] };
+
+  async function pagina(url, opts = {}) {
+    const resp = await fetch(url, { credentials: 'same-origin', ...opts });
+    const html = new TextDecoder('iso-8859-1').decode(await resp.arrayBuffer());
+    if (!resp.ok || html.includes('Acesso bloqueado')) {
+      throw new Error(`SIGAA respondeu ${resp.status} (bloqueio ou erro) em ${url}`);
+    }
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
+
+  function postarForm(form, extras) {
+    const fd = new FormData(form);
+    for (const [k, v] of Object.entries(extras)) fd.set(k, v);
+    return pagina(new URL(form.getAttribute('action'), location.origin), {
+      method: 'POST', body: new URLSearchParams(fd),
+    });
+  }
+
+  // Texto da página com uma linha por bloco/linha de tabela.
+  function linhasDeTexto(doc) {
+    const b = doc.body.cloneNode(true);
+    b.querySelectorAll('script,style').forEach((e) => e.remove());
+    b.querySelectorAll('br,p,div,tr,li,h1,h2,h3,h4,caption,table')
+      .forEach((e) => e.insertAdjacentText('afterend', '\n'));
+    b.querySelectorAll('td,th').forEach((e) => e.insertAdjacentText('afterend', ' '));
+    return b.textContent.split('\n').map(limpa).filter(Boolean);
+  }
+
+  // Links JSF chamam jsfcljs(form, {param: valor, ...}).
+  function paramsDoLink(a) {
+    const m = (a.getAttribute('onclick') || '').match(/jsfcljs\([^{]*\{([^}]*)\}/);
+    const p = {};
+    if (m) for (const x of m[1].matchAll(/'([^']*)'\s*:\s*'([^']*)'/g)) p[x[1]] = x[2];
+    return p;
+  }
+
+  // ---------- Turmas ----------
+  function lerTabelaTurmas(doc) {
+    const tab = doc.querySelector('table.listagem');
+    if (!tab) return [];
+    const turmas = [];
+    let codigo = null, nome = null;
+    for (const tr of tab.tBodies[0]?.rows || []) {
+      if (tr.classList.contains('agrupador')) {
+        const txt = limpa(tr.textContent);
+        const i = txt.indexOf(' - ');
+        codigo = txt.slice(0, i); nome = txt.slice(i + 3);
+        continue;
+      }
+      const c = [...tr.cells].map((td) => limpa(td.textContent));
+      if (c.length < 7 || !codigo) continue;
+      const [turma, anoPeriodo, docente, horarioBruto] = c;
+      const [vagasOfertadas, vagasOcupadas, local] = c.slice(-3);
+      // A célula de horário traz um texto oculto ("Terça-feira 14:00 às 15:50"):
+      // guardamos só os códigos (ex.: 35T23) e o período de aulas.
+      const codigos = horarioBruto.match(/\b[2-7]+[MTN][1-7]+\b/g) || [];
+      const datas = horarioBruto.match(/(\d{2}\/\d{2}\/\d{4}) - (\d{2}\/\d{2}\/\d{4})/);
+      turmas.push({
+        componente: codigo, nome, turma, ano_periodo: anoPeriodo, docente,
+        horario: codigos.join(' '), inicio: datas?.[1] ?? null, fim: datas?.[2] ?? null,
+        vagas_ofertadas: Number(vagasOfertadas) || null,
+        vagas_ocupadas: Number(vagasOcupadas) || null, local,
+      });
+    }
+    return turmas;
+  }
+
+  function deptosGraduacao() {
+    const sel = document.getElementById('formTurma:inputDepto');
+    return [...sel.options]
+      .filter((o) => o.value !== '0' && !/PROGRAMA DE PÓS|PÓS-GRADUAÇÃO/i.test(o.text))
+      .map((o) => Number(o.value));
+  }
+
+  async function coletarTurmas(deptos, ano, periodo, nivel = 'G') {
+    const form = document.getElementById('formTurma');
+    if (!form) throw new Error('Abra /sigaa/public/turmas/listar.jsf primeiro');
+    const botao = [...form.elements].find((e) => e.type === 'submit' && e.value === 'Buscar');
+    const sel = document.getElementById('formTurma:inputDepto');
+    const nomes = Object.fromEntries([...sel.options].map((o) => [o.value, limpa(o.text)]));
+    const saida = [];
+    Object.assign(progresso, { etapa: 'turmas', feitos: 0, total: deptos.length });
+    for (const d of deptos) {
+      try {
+        const doc = await postarForm(form, {
+          'formTurma:inputNivel': nivel, 'formTurma:inputDepto': String(d),
+          'formTurma:inputAno': String(ano), 'formTurma:inputPeriodo': String(periodo),
+          [botao.name]: botao.value,
+        });
+        saida.push({ depto_id: Number(d), depto: nomes[d], ano, periodo, turmas: lerTabelaTurmas(doc) });
+      } catch (e) {
+        progresso.erros.push(`depto ${d}: ${e.message}`);
+        if (/bloqueio/.test(e.message)) throw e; // parar se o firewall reclamar
+      }
+      progresso.feitos++;
+      await dormir(PAUSA_MS);
+    }
+    return saida;
+  }
+
+  // ---------- Currículos ----------
+  function lerRelatorioCurriculo(doc) {
+    const L = linhasDeTexto(doc);
+    const pega = (rot) => {
+      const i = L.findIndex((l) => l.startsWith(rot));
+      if (i < 0) return null;
+      return L[i].slice(rot.length).trim() || L[i + 1] || null;
+    };
+    const componentes = [];
+    let secao = null;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      const nv = l.match(/^(\d+)º Nível$/);
+      if (nv) { secao = Number(nv[1]); continue; }
+      if (l === 'Optativas') { secao = 'optativa'; continue; }
+      if (l === 'Complementares') { secao = 'complementar'; continue; }
+      const m = l.match(/^([A-Z]{3}\d{4}) - (.*) - (\d+)h(?:\s+(Obrigatória|Optativa|Complementar))?$/);
+      if (!m || secao === null) continue;
+      const nat = m[4] || (/^(Obrigatória|Optativa|Complementar)$/.test(L[i + 1] || '') ? L[i + 1] : null);
+      const tipo = { 'Obrigatória': 'obrigatoria', 'Optativa': 'optativa', 'Complementar': 'complementar' }[nat]
+        || (typeof secao === 'number' ? 'obrigatoria' : secao);
+      componentes.push({
+        codigo: m[1], nome: m[2], ch: Number(m[3]), tipo,
+        nivel: typeof secao === 'number' ? secao : null,
+      });
+    }
+    return {
+      codigo: pega('Código:'), matriz: pega('Matriz Curricular:'),
+      vigor: pega('Período Letivo de Entrada em Vigor:'),
+      ch_total_minima: parseInt(pega('Total Mínima:')) || null,
+      ch_optativa_minima: parseInt(pega('Carga Horária Optativa Mínima:')) || null,
+      componentes,
+    };
+  }
+
+  async function coletarCurriculosDoCurso(cursoId, { soAtivos = true } = {}) {
+    const lista = await pagina(`/sigaa/public/curso/curriculo.jsf?lc=pt_BR&id=${cursoId}`);
+    const linhas = [...lista.querySelectorAll('tr')].filter((tr) => !tr.querySelector('tr')
+      && /Estrutura Curricular .*Criado em/.test(limpa(tr.textContent))
+      && tr.querySelector('a[title*="Relat"]'));
+    const saida = [];
+    for (const tr of linhas) {
+      const ativo = /\bAtiva\b/.test(limpa(tr.textContent));
+      if (soAtivos && !ativo) continue;
+      const a = tr.querySelector('a[title*="Relat"]');
+      const p = paramsDoLink(a);
+      await dormir(PAUSA_MS);
+      const rel = await postarForm(a.closest('form'), p);
+      saida.push({ curso_id: cursoId, curriculo_id: Number(p.id) || null, ativo, ...lerRelatorioCurriculo(rel) });
+    }
+    return saida;
+  }
+
+  async function coletarCurriculos(cursos, opcoes) {
+    const saida = [];
+    Object.assign(progresso, { etapa: 'curriculos', feitos: 0, total: cursos.length });
+    for (const c of cursos) {
+      try {
+        saida.push(...await coletarCurriculosDoCurso(c, opcoes));
+      } catch (e) {
+        progresso.erros.push(`curso ${c}: ${e.message}`);
+        if (/bloqueio/.test(e.message)) throw e;
+      }
+      progresso.feitos++;
+      await dormir(PAUSA_MS);
+    }
+    return saida;
+  }
+
+  function baixar(obj, nome) {
+    const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nome });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  async function coletar({ cursos = [], deptos = [], ano, periodo, soAtivos = true, arquivo } = {}) {
+    progresso.erros = [];
+    const lista = deptos === 'graduacao' ? deptosGraduacao() : deptos;
+    const dados = {
+      coletado_em: new Date().toISOString(), ano, periodo,
+      curriculos: await coletarCurriculos(cursos, { soAtivos }),
+      departamentos: lista.length ? await coletarTurmas(lista, ano, periodo) : [],
+      erros: progresso.erros,
+    };
+    progresso.etapa = 'pronto';
+    baixar(dados, arquivo || `sigaa-${ano}-${periodo}.json`);
+    return dados;
+  }
+
+  return {
+    coletar, coletarTurmas, coletarCurriculos, coletarCurriculosDoCurso,
+    lerTabelaTurmas, lerRelatorioCurriculo, deptosGraduacao, progresso, baixar,
+  };
+})();

@@ -19,9 +19,12 @@ CREATE TABLE IF NOT EXISTS curso (
 CREATE TABLE IF NOT EXISTS curriculo (
     id        INTEGER PRIMARY KEY,    -- id da estrutura curricular no SIGAA
     curso_id  INTEGER NOT NULL REFERENCES curso(id),
-    codigo    TEXT NOT NULL,          -- ex.: 6360/-2
+    codigo    TEXT NOT NULL,          -- ex.: 1856/4
     ativo     INTEGER NOT NULL DEFAULT 1,
-    ch_total  INTEGER
+    matriz    TEXT,                   -- ex.: CIÊNCIA DA COMPUTAÇÃO/CIC - Bacharelado - Presencial - D
+    vigor     TEXT,                   -- período de entrada em vigor, ex.: 2026.2
+    ch_total_minima    INTEGER,
+    ch_optativa_minima INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS componente (
@@ -34,21 +37,30 @@ CREATE TABLE IF NOT EXISTS componente (
 CREATE TABLE IF NOT EXISTS curriculo_componente (
     curriculo_id      INTEGER NOT NULL REFERENCES curriculo(id),
     componente_codigo TEXT NOT NULL REFERENCES componente(codigo),
-    tipo              TEXT NOT NULL CHECK (tipo IN ('obrigatoria', 'optativa')),
-    semestre          INTEGER,        -- semestre sugerido (obrigatórias)
+    tipo              TEXT NOT NULL CHECK (tipo IN ('obrigatoria', 'optativa', 'complementar')),
+    semestre          INTEGER,        -- nível/semestre sugerido (obrigatórias)
     PRIMARY KEY (curriculo_id, componente_codigo)
+);
+
+CREATE TABLE IF NOT EXISTS departamento (
+    id   INTEGER PRIMARY KEY,         -- id do dropdown de turmas no SIGAA
+    nome TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS turma (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     componente_codigo TEXT NOT NULL REFERENCES componente(codigo),
+    departamento_id   INTEGER REFERENCES departamento(id),
     ano               INTEGER NOT NULL,
     periodo           INTEGER NOT NULL,
     codigo_turma      TEXT NOT NULL,  -- ex.: 01, A
     docente           TEXT,
     horario           TEXT,           -- código SIGAA, ex.: 35T23
+    inicio            TEXT,           -- início das aulas (AAAA-MM-DD)
+    fim               TEXT,
     local             TEXT,
-    vagas             INTEGER,
+    vagas_ofertadas   INTEGER,
+    vagas_ocupadas    INTEGER,
     UNIQUE (componente_codigo, ano, periodo, codigo_turma)
 );
 
