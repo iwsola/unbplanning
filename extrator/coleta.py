@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sqlite3
 
 from .horario import expandir_horario
@@ -24,8 +25,31 @@ def _componente(con: sqlite3.Connection, codigo: str, nome: str, ch: int | None)
     )
 
 
+_CODIGO = re.compile(r"([A-Z]{3}\d{4})\s*$")
+
+
+def _desembrulhar(v):
+    """Listas que vieram como texto JSON (o Prototype.js do SIGAA altera o JSON.stringify)."""
+    if isinstance(v, str) and v[:1] in "[{":
+        try:
+            v = json.loads(v)
+        except json.JSONDecodeError:
+            return v
+    if isinstance(v, list):
+        return [_desembrulhar(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _desembrulhar(x) for k, x in v.items()}
+    return v
+
+
+def _codigo_componente(bruto: str) -> str | None:
+    """O primeiro agrupador da tabela pode vir com texto de script antes do código."""
+    m = _CODIGO.search(bruto or "")
+    return m.group(1) if m else None
+
+
 def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[str, int]:
-    dados = json.loads(pathlib.Path(caminho).read_text(encoding="utf-8"))
+    dados = _desembrulhar(json.loads(pathlib.Path(caminho).read_text(encoding="utf-8")))
     cont = {"curriculos": 0, "componentes_curriculo": 0, "turmas": 0}
     with con:
         for c in dados.get("curriculos", []):
@@ -57,8 +81,12 @@ def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[
                 (dep["depto_id"], dep.get("depto") or str(dep["depto_id"])),
             )
             for t in dep["turmas"]:
+                codigo = _codigo_componente(t["componente"])
+                if not codigo:
+                    continue
+                t["componente"] = codigo
                 ano, per = (int(x) for x in t["ano_periodo"].split("."))
-                _componente(con, t["componente"], t["nome"], None)
+                _componente(con, codigo, t["nome"], None)
                 cur = con.execute(
                     "INSERT INTO turma (componente_codigo, departamento_id, ano, periodo, codigo_turma, docente, "
                     "horario, inicio, fim, local, vagas_ofertadas, vagas_ocupadas) "

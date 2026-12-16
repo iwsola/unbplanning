@@ -60,6 +60,7 @@ window.SIGAA = (() => {
   function lerTabelaTurmas(doc) {
     const tab = doc.querySelector('table.listagem');
     if (!tab) return [];
+    tab.querySelectorAll('script,style').forEach((e) => e.remove());
     const turmas = [];
     let codigo = null, nome = null;
     for (const tr of tab.tBodies[0]?.rows || []) {
@@ -189,8 +190,16 @@ window.SIGAA = (() => {
     return saida;
   }
 
+  // O SIGAA carrega o Prototype.js, que define Array.prototype.toJSON e faz o
+  // JSON.stringify transformar listas em texto. Desligamos isso só na hora de salvar.
+  function paraJSON(obj) {
+    const orig = Array.prototype.toJSON;
+    delete Array.prototype.toJSON;
+    try { return JSON.stringify(obj); } finally { if (orig) Array.prototype.toJSON = orig; }
+  }
+
   function baixar(obj, nome) {
-    const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    const blob = new Blob([paraJSON(obj)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nome });
     document.body.appendChild(a); a.click(); a.remove();
   }

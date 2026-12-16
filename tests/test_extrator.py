@@ -44,3 +44,18 @@ def test_importar_json(tmp_path):
         "SELECT componente_codigo FROM curriculo_componente WHERE tipo = 'obrigatoria' ORDER BY semestre"
     ).fetchall()
     assert [r[0] for r in obrig] == ["CIC0004", "CIC0002"]
+
+
+def test_json_embrulhado_e_script(tmp_path):
+    import json
+    from extrator.coleta import importar_json
+    dados = json.loads((FIX / "coleta_amostra.json").read_text(encoding="utf-8"))
+    dados["departamentos"][0]["turmas"][0]["componente"] = "function jsfcljs(f) {f.submit();}; CIC0002"
+    dados["curriculos"] = json.dumps(dados["curriculos"])
+    dados["departamentos"] = json.dumps(dados["departamentos"])
+    arq = tmp_path / "e.json"
+    arq.write_text(json.dumps(dados), encoding="utf-8")
+    con = conectar(tmp_path / "t.db")
+    gravar_cursos(con, parse_cursos(ler_html(FIX / "cursos_graduacao.htm")))
+    assert importar_json(con, arq)["turmas"] == 2
+    assert con.execute("SELECT count(*) FROM turma WHERE componente_codigo = 'CIC0002'").fetchone()[0] == 1
