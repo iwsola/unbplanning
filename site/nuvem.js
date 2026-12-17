@@ -19,6 +19,11 @@ const Nuvem = (() => {
   const BIBLIOTECA = 'vendor/supabase-2.120.1.js';
   const CHAVE_MODO = 'grade-unb-modo'; // 'convidado' | 'conta'
   const LIMITE_GRADES = 100;
+  // Botão oficial do Google (Google Identity Services). O login acontece numa
+  // janela do Google que mostra o endereço DESTE site, e o Supabase recebe só o
+  // ID token assinado pelo Google (com nonce, contra reuso).
+  const GSI = 'https://accounts.google.com/gsi/client';
+  const googleClientId = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(cfg.googleClientId || '') ? cfg.googleClientId : null;
 
   let cliente = null;
   let usuario = null;
@@ -206,6 +211,83 @@ const Nuvem = (() => {
 
   function usarComoConvidado() { gravarModo('convidado'); }
 
+  // ---------- Botão "Fazer login com o Google" ----------
+  let gsiPronto = null;
+  let nonceBruto = null;
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  function carregarGsi() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    return new Promise((ok, falha) => {
+      const s = document.createElement('script');
+      s.src = GSI;
+      s.async = true;
+      const t = setTimeout(() => falha(new Error('Google demorou para responder')), 8000);
+      s.onload = () => { clearTimeout(t); ok(); };
+      s.onerror = () => { clearTimeout(t); falha(new Error('script do Google bloqueado')); };
+      document.head.append(s);
+    });
+  }
+
+  // Cada login usa um nonce novo: o Google assina o hash dele dentro do token e o
+  // Supabase confere com o valor original, então um token roubado não serve de novo.
+  function prepararGoogle() {
+    if (gsiPronto) return gsiPronto;
+    gsiPronto = (async () => {
+      await carregarGsi();
+      nonceBruto = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const hash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonceBruto)));
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: aoReceberCredencial,
+        nonce: hash,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        itp_support: true,
+        use_fedcm_for_button: true,
+        context: 'signin',
+        ux_mode: 'popup',
+      });
+    })();
+    gsiPronto.catch(() => { gsiPronto = null; });
+    return gsiPronto;
+  }
+
+  async function aoReceberCredencial(resposta) {
+    const nonce = nonceBruto;
+    gsiPronto = null; // nonce é de uso único
+    if (!cliente || typeof resposta?.credential !== 'string') return;
+    const { error } = await cliente.auth.signInWithIdToken({ provider: 'google', token: resposta.credential, nonce });
+    if (error) {
+      console.warn('[nuvem] login', error);
+      estadoSync = { texto: 'Não foi possível entrar agora. Tente de novo.', erro: true };
+      emitir('conta-mudou');
+      return;
+    }
+    gravarModo('conta');
+    emitir('login-concluido');
+  }
+
+  // Desenha o botão oficial do Google em `caixa`. Se o script do Google não
+  // carregar (bloqueador, rede), cai no login por redirecionamento.
+  async function botaoGoogle(caixa, { largura = 260, destino } = {}) {
+    const reserva = () => caixa.replaceChildren(el('button', {
+      type: 'button', class: 'botao-principal botao-google', disabled: !cliente, onclick: () => entrar(destino),
+    }, el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'));
+    if (!cliente || !googleClientId) { reserva(); return; }
+    try {
+      await prepararGoogle();
+      caixa.replaceChildren();
+      window.google.accounts.id.renderButton(caixa, {
+        type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with',
+        shape: 'pill', logo_alignment: 'left', locale: 'pt-BR', width: largura,
+      });
+    } catch (e) {
+      console.warn('[nuvem]', e);
+      reserva();
+    }
+  }
+
   pronto = iniciar();
   return {
     get configurado() { return configurado; },
@@ -213,7 +295,7 @@ const Nuvem = (() => {
     get usuario() { return usuario; },
     get estado() { return estadoSync; },
     get modo() { return lerModo(); },
-    pronto, entrar, sair, apagarConta, sincronizar, usarComoConvidado,
+    pronto, entrar, sair, apagarConta, sincronizar, usarComoConvidado, botaoGoogle,
   };
 })();
 
@@ -228,10 +310,17 @@ function renderConta() {
   if (!u) {
     // Na página inicial os botões grandes do topo já oferecem o login.
     if (document.body.classList.contains('pagina-inicio')) { caixa.hidden = true; return; }
-    caixa.append(el('button', {
-      type: 'button', class: 'botao-conta', disabled: !Nuvem.disponivel,
-      title: 'Entre para ter suas grades no PC e no celular', onclick: () => Nuvem.entrar(),
-    }, 'Entrar'));
+    const slot = el('div', { class: 'slot-google' });
+    const menuEntrar = el('details', { class: 'menu-conta' },
+      el('summary', { class: 'botao-conta botao-entrar', title: 'Entre para ter suas grades no PC e no celular' }, 'Entrar'),
+      el('div', { class: 'menu-conta-painel' },
+        el('p', { class: 'conta-aviso' }, 'Entre para ter suas grades salvas no PC e no celular.'),
+        slot,
+        el('p', { class: 'pequeno suave' }, 'Ao entrar, você concorda com os ', el('a', { href: 'termos.html' }, 'termos'),
+          ' e a ', el('a', { href: 'privacidade.html' }, 'política de privacidade'), '.')));
+    let desenhado = false;
+    menuEntrar.addEventListener('toggle', () => { if (menuEntrar.open && !desenhado) { desenhado = true; Nuvem.botaoGoogle(slot, { largura: 270 }); } });
+    caixa.append(menuEntrar);
     if (Nuvem.estado.erro && Nuvem.estado.texto) caixa.append(el('span', { class: 'conta-aviso erro', role: 'status' }, Nuvem.estado.texto));
     return;
   }

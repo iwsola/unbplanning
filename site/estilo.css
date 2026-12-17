@@ -352,3 +352,7 @@ button.botao-conta { padding: 6px 14px; }
 .rodape a { text-decoration: none; }
 .rodape a:hover { text-decoration: underline; }
 .hero-conta a { color: #fff; }
+.slot-google { min-height: 44px; display: flex; align-items: center; }
+.slot-google-hero { min-width: 260px; }
+.menu-conta-painel .slot-google { justify-content: center; }
+.botao-entrar { padding: 6px 14px; }

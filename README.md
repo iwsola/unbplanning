@@ -194,7 +194,7 @@ Padrões de segurança adotados:
 2. No **SQL Editor**, rode `supabase/migrations/20261217000000_grades.sql`.
 3. No Google Cloud Console, crie um **ID do cliente OAuth** (Aplicativo da Web) com a URI de redirecionamento `https://<projeto>.supabase.co/auth/v1/callback`.
 4. Em **Authentication → Sign In / Providers**: ative o Google com o Client ID e o secret; desative e-mail/senha e os demais provedores.
-5. Em **Authentication → URL Configuration**: *Site URL* = URL de produção; *Redirect URLs* = `https://<produção>/curso.html`, `https://<produção>/grade.html` (e `http://localhost:8000/curso.html`, `http://localhost:8000/grade.html` para testar local).
+5. Em **Authentication → URL Configuration**: *Site URL* = URL de produção; *Redirect URLs* = `https://unbplanning.vercel.app/**` (e `http://localhost:8000/curso.html`, `http://localhost:8000/grade.html` para testar local).
 6. Copie a *Project URL* e a chave **anon/publishable** para `site/config.js`, e troque `https://*.supabase.co` pelo endereço exato do projeto no `connect-src` do `vercel.json`.
 
 ## Fluxo de desenvolvimento

@@ -58,13 +58,14 @@ function renderAcoesHero() {
     return;
   }
   const aviso = Nuvem.estado.erro && Nuvem.estado.texto ? el('p', { class: 'hero-conta erro', role: 'status' }, Nuvem.estado.texto) : null;
+  const slot = el('div', { class: 'slot-google slot-google-hero' });
   caixa.replaceChildren(
-    el('button', { type: 'button', class: 'botao-principal botao-grande botao-google', disabled: !Nuvem.disponivel,
-      onclick: () => Nuvem.entrar('/curso.html') },
-      el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'),
+    slot,
     el('a', { class: 'botao-fantasma botao-grande', href: 'curso.html', onclick: () => Nuvem.usarComoConvidado() }, 'Usar como convidado'),
     el('p', { class: 'hero-conta' }, 'Com login, suas grades ficam salvas no PC e no celular. Como convidado, ficam só neste navegador. Ao entrar, você concorda com os ',
       el('a', { href: 'termos.html' }, 'termos de uso'), ' e a ', el('a', { href: 'privacidade.html' }, 'política de privacidade'), '.'),
     ...(aviso ? [aviso] : []));
+  Nuvem.botaoGoogle(slot, { largura: 260, destino: '/curso.html' });
 }
 document.addEventListener('conta-mudou', renderAcoesHero);
+document.addEventListener('login-concluido', () => { location.href = 'curso.html'; });
