@@ -131,6 +131,7 @@ async function iniciar() {
   $('aba-opt').addEventListener('click', () => trocarAba('opt'));
   $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
   configurarDestaque();
+  configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
   $('nome-grade').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarGrade(false); });
@@ -308,6 +309,21 @@ function renderOptativas(lista, opts) {
   lista.append(ul);
 }
 
+// No celular a grade fica abaixo da lista: um botão flutuante leva até ela
+// e some quando a grade já está na tela.
+function configurarAtalhoGrade() {
+  const botao = $('ir-grade');
+  const celular = matchMedia('(max-width: 1000px)');
+  let gradeVisivel = false;
+  const atualizar = () => { botao.hidden = !celular.matches || gradeVisivel; };
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { gradeVisivel = e.isIntersecting; atualizar(); }, { threshold: 0.15 })
+      .observe($('sua-grade'));
+  }
+  celular.addEventListener('change', atualizar);
+  atualizar();
+}
+
 // ---------- Disciplina em destaque (popup) ----------
 function configurarDestaque() {
   const dlg = $('destaque');
@@ -421,6 +437,7 @@ function renderGrade() {
     : 'Escolha turmas para montar a grade';
   $('resumo').classList.toggle('alerta', choques > 0);
   $('limpar').hidden = !cods.length;
+  $('ir-grade').textContent = cods.length ? `Ver minha grade (${cods.length})` : 'Ver minha grade';
   renderSalvamento();
 }
 
