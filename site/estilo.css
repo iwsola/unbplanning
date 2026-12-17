@@ -343,3 +343,12 @@ button.botao-conta { padding: 6px 14px; }
 .hero-conta { flex-basis: 100%; margin: 4px 0 0; font-size: .9rem; color: rgba(255, 255, 255, .85); }
 .hero-conta.erro { color: #fecaca; }
 @media (max-width: 640px) { .conta-texto { display: none; } .botao-conta { padding: 4px; } button.botao-conta { padding: 6px 12px; } }
+
+/* ---------- Páginas de texto (privacidade, termos) ---------- */
+.texto-legal { max-width: 760px; margin: 0 auto; padding: 24px 24px 48px; line-height: 1.65; }
+.texto-legal h2 { font-size: 1.7rem; margin: 8px 0 4px; }
+.texto-legal h3 { font-size: 1.1rem; margin: 28px 0 6px; }
+.texto-legal a, .rodape a { color: var(--primaria); }
+.rodape a { text-decoration: none; }
+.rodape a:hover { text-decoration: underline; }
+.hero-conta a { color: #fff; }

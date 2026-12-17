@@ -63,7 +63,8 @@ function renderAcoesHero() {
       onclick: () => Nuvem.entrar('/curso.html') },
       el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'),
     el('a', { class: 'botao-fantasma botao-grande', href: 'curso.html', onclick: () => Nuvem.usarComoConvidado() }, 'Usar como convidado'),
-    el('p', { class: 'hero-conta' }, 'Com login, suas grades ficam salvas no PC e no celular. Como convidado, ficam só neste navegador.'),
+    el('p', { class: 'hero-conta' }, 'Com login, suas grades ficam salvas no PC e no celular. Como convidado, ficam só neste navegador. Ao entrar, você concorda com os ',
+      el('a', { href: 'termos.html' }, 'termos de uso'), ' e a ', el('a', { href: 'privacidade.html' }, 'política de privacidade'), '.'),
     ...(aviso ? [aviso] : []));
 }
 document.addEventListener('conta-mudou', renderAcoesHero);
