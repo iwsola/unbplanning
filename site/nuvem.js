@@ -222,7 +222,7 @@ const Nuvem = (() => {
       const s = document.createElement('script');
       s.src = GSI;
       s.async = true;
-      const t = setTimeout(() => falha(new Error('Google demorou para responder')), 8000);
+      const t = setTimeout(() => falha(new Error('Google demorou para responder')), 15000);
       s.onload = () => { clearTimeout(t); ok(); };
       s.onerror = () => { clearTimeout(t); falha(new Error('script do Google bloqueado')); };
       document.head.append(s);
@@ -277,6 +277,7 @@ const Nuvem = (() => {
     if (!cliente || !googleClientId) { reserva(); return; }
     try {
       await prepararGoogle();
+      if (!caixa.isConnected) return; // a página redesenhou enquanto o Google carregava
       caixa.replaceChildren();
       window.google.accounts.id.renderButton(caixa, {
         type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with',
@@ -284,7 +285,7 @@ const Nuvem = (() => {
       });
     } catch (e) {
       console.warn('[nuvem]', e);
-      reserva();
+      if (caixa.isConnected) reserva();
     }
   }
 

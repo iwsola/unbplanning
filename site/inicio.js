@@ -45,9 +45,14 @@ numeros();
 // Topo da página: com login configurado, oferece "Entrar com Google" ou
 // "Usar como convidado" (tudo fica só neste navegador). Sem configuração,
 // fica o botão "Organizar minha grade" de sempre.
+let estadoHero = null;
 function renderAcoesHero() {
   const caixa = $('acoes-hero');
   if (!caixa || !Nuvem.configurado) return;
+  // Só redesenha quando algo visível muda (evita recriar o botão do Google à toa).
+  const chave = [Nuvem.usuario?.id || '', Nuvem.disponivel, Nuvem.estado.erro ? Nuvem.estado.texto : ''].join('|');
+  if (chave === estadoHero) return;
+  estadoHero = chave;
   const comoFunciona = el('a', { class: 'botao-fantasma', href: '#como-funciona' }, 'Como funciona');
   const u = Nuvem.usuario;
   if (u) {
