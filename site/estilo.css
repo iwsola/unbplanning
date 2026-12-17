@@ -254,3 +254,65 @@ h2 { font-size: 1.1rem; margin: 0; }
 .destaque-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .destaque-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
 .destaque-acoes .botao-secundario { margin-top: 0; }
+
+/* ---------- Estrutura geral: rodapé sempre no fim da página ---------- */
+[hidden] { display: none !important; }
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.rodape { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; text-align: center; padding: 18px 24px 24px; border-top: 1px solid var(--borda); line-height: 1.5; }
+.pagina-inicio .rodape { margin-top: 0; }
+.layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } .coluna-grade { position: static; } }
+.turma-info, .detalhe { min-width: 0; overflow-wrap: anywhere; }
+.tema { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* Botão flutuante "Ver minha grade" (só no celular/tablet) */
+.ir-grade { position: fixed; z-index: 20; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 12px 18px; border-radius: 999px; background: #003366; color: #fff; font-weight: 600; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+:root[data-tema="escuro"] .ir-grade { background: #2f6fde; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 640px) {
+  .topo { padding: 12px 16px 4px; gap: 10px; flex-wrap: nowrap; }
+  .topo h1 { font-size: 1.15rem; white-space: nowrap; }
+  .logo { height: 36px; padding: 3px 5px; }
+  .periodo { display: none; }
+  .tema { padding: 8px 10px; }
+  .tema .tema-texto { display: none; }
+
+  .escolha { padding: 12px 16px 20px; }
+  .escolha-titulo { font-size: 1.5rem; }
+  .cursos { grid-template-columns: 1fr; }
+  .detalhes-curso { position: static; box-shadow: none; padding: 14px; }
+  .detalhes-curso label, .detalhes-curso select { width: 100%; min-width: 0; }
+  .detalhes-curso .botao-principal { width: 100%; margin-left: 0; }
+
+  .filtros { padding: 8px 16px; gap: 10px; }
+  .filtros label { width: 100%; }
+  .filtros select { width: 100%; min-width: 0; max-width: none; }
+  .filtros label.check { padding-bottom: 0; }
+  .layout { padding: 8px 12px 88px; gap: 16px; }
+  .abas { align-self: stretch; }
+  .aba { flex: 1; }
+  .cartao { padding: 12px; }
+  .turma { padding: 8px; gap: 8px; }
+  .escolher { padding: 6px 10px; }
+  .linha-opt { grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .linha-opt .cod { grid-column: 1 / -1; font-size: .78rem; }
+
+  .coluna-grade { padding: 12px 10px; }
+  .grade { font-size: .68rem; }
+  .grade thead th:first-child { width: 40px; }
+  .grade .hora small { display: none; }
+  .grade td { height: 24px; }
+  .bloco { padding: 2px 1px; font-size: .6rem; text-overflow: clip; letter-spacing: -.01em; }
+  .linha-salvar { flex-wrap: wrap; }
+  .linha-salvar input { flex-basis: 100%; }
+  .linha-salvar .botao-principal { width: 100%; }
+
+  .destaque { padding: 12px; border-radius: 12px; }
+  .destaque .cartao { border-left-width: 3px; }
+  .destaque-acoes { flex-direction: column-reverse; align-items: stretch; }
+  .destaque-acoes .botao-secundario, .destaque-acoes .botao-principal { width: 100%; text-align: center; }
+
+  .rodape { flex-direction: column; padding: 16px; font-size: .75rem; }
+}
+body > :not(dialog):not(.ir-grade) { width: 100%; }

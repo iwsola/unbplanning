@@ -56,7 +56,7 @@
       <div id="lista" class="lista"></div>
     </section>
 
-    <aside class="coluna-grade" aria-label="Sua grade">
+    <aside id="sua-grade" class="coluna-grade" aria-label="Sua grade">
       <div class="grade-topo">
         <h2>Sua grade</h2>
         <div id="resumo" class="resumo"></div>
@@ -88,6 +88,8 @@
     </aside>
   </main>
 
+  <a id="ir-grade" class="ir-grade" href="#sua-grade" hidden>Ver minha grade</a>
+
   <dialog id="destaque" class="destaque" aria-labelledby="destaque-titulo">
     <div class="destaque-topo">
       <span id="destaque-titulo" class="passo">Disciplina</span>
@@ -101,7 +103,8 @@
   </dialog>
 
   <footer class="rodape">
-    Dados públicos do SIGAA/UnB. Confira sempre no SIGAA antes de se matricular.
+    <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
+    <span>Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.</span>
   </footer>
 
   <script src="comum.js"></script>

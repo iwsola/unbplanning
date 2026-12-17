@@ -65,7 +65,12 @@ function configurarTema() {
   const botao = $('tema');
   if (!botao) return;
   const sistema = matchMedia('(prefers-color-scheme: dark)');
-  const rotulo = () => { botao.textContent = document.documentElement.dataset.tema === 'escuro' ? '☀️ Modo claro' : '🌙 Modo escuro'; };
+  const rotulo = () => {
+    const escuro = document.documentElement.dataset.tema === 'escuro';
+    botao.replaceChildren(el('span', { 'aria-hidden': 'true' }, escuro ? '☀️' : '🌙'),
+      el('span', { class: 'tema-texto' }, escuro ? ' Modo claro' : ' Modo escuro'));
+    botao.title = escuro ? 'Modo claro' : 'Modo escuro';
+  };
   botao.addEventListener('click', () => {
     const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
     document.documentElement.dataset.tema = novo;
