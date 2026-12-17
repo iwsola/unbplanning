@@ -133,3 +133,73 @@ h2 { font-size: 1.1rem; margin: 0; }
 .botao-secundario { margin-top: 10px; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); border-radius: 6px; padding: 6px 12px; font-size: .85rem; }
 
 .rodape { padding: 16px 24px 32px; color: var(--suave); font-size: .8rem; }
+
+/* ---------- Componentes comuns às páginas ---------- */
+.marca { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.suave { color: var(--suave); }
+.pequeno { font-size: .85rem; }
+.link { color: var(--primaria); text-decoration: none; font-weight: 500; }
+.link:hover { text-decoration: underline; }
+.passo { display: inline-block; font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--primaria); }
+.botao-principal { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px; padding: 12px 22px; font-weight: 600; text-decoration: none; color: #fff; background: #003366; box-shadow: 0 6px 18px rgba(0, 51, 102, .25); transition: transform .15s, box-shadow .15s, background .15s; }
+.botao-principal:hover { background: #004a8f; transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0, 51, 102, .3); }
+.botao-principal:focus-visible, .botao-fantasma:focus-visible, .curso-cartao:focus-visible { outline: 3px solid #7aa2ff; outline-offset: 2px; }
+:root[data-tema="escuro"] .botao-principal { background: #2f6fde; }
+:root[data-tema="escuro"] .botao-principal:hover { background: #3d7ff0; }
+.botao-grande { font-size: 1.05rem; padding: 15px 28px; }
+
+/* ---------- Passo 2: cabeçalho da grade ---------- */
+.curso-escolhido { display: flex; flex-direction: column; gap: 2px; margin-right: 12px; }
+.curso-escolhido strong { font-size: 1.05rem; }
+.curso-escolhido .link { font-size: .85rem; }
+
+/* ---------- Passo 1: escolha do curso ---------- */
+.escolha { max-width: 920px; margin: 0 auto; padding: 24px; }
+.escolha-titulo { font-size: 1.8rem; margin: 6px 0 4px; }
+.busca-curso input { width: 100%; font: inherit; font-size: 1rem; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); color: var(--texto); margin: 16px 0 12px; }
+.cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.curso-cartao { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); color: var(--texto); transition: border-color .15s, box-shadow .15s; }
+.curso-cartao span { font-size: .8rem; color: var(--suave); }
+.curso-cartao:hover { border-color: var(--primaria); }
+.curso-cartao.ativo { border-color: var(--primaria); box-shadow: 0 0 0 2px var(--primaria) inset; }
+.detalhes-curso { position: sticky; bottom: 0; margin-top: 18px; padding: 16px 18px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 -8px 24px var(--sombra); display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.detalhes-campos { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.detalhes-curso label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--suave); }
+.detalhes-curso select { font: inherit; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); min-width: 200px; }
+.detalhes-curso p { flex-basis: 100%; margin: 0; order: 3; }
+.detalhes-curso .botao-principal { margin-left: auto; }
+
+/* ---------- Página inicial ---------- */
+.pagina-inicio { background: var(--fundo); }
+.hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; color: #fff; overflow: hidden;
+  background: radial-gradient(1200px 600px at 80% 10%, #00843d55, transparent 60%), linear-gradient(135deg, #002147 0%, #003366 55%, #005c3a 100%); }
+.hero-fotos, .hero-veu { position: absolute; inset: 0; }
+.hero-foto { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1.06); transition: opacity 1.6s ease, transform 9s ease-out; }
+.hero-foto.visivel { opacity: 1; transform: scale(1); }
+.hero-veu { background: linear-gradient(90deg, rgba(0, 20, 45, .88) 0%, rgba(0, 20, 45, .62) 45%, rgba(0, 20, 45, .25) 100%), linear-gradient(0deg, rgba(0, 0, 0, .45), transparent 40%); }
+.topo-hero { position: relative; z-index: 1; padding: 20px clamp(20px, 5vw, 64px); }
+.topo-hero .tema { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .3); backdrop-filter: blur(6px); }
+.marca-nome { font-weight: 700; font-size: 1.1rem; letter-spacing: .01em; }
+.hero-conteudo { position: relative; z-index: 1; margin: auto 0; padding: 32px clamp(20px, 5vw, 64px) 96px; max-width: 760px; }
+.hero-selo { display: inline-block; margin: 0 0 18px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .25); font-size: .8rem; letter-spacing: .03em; backdrop-filter: blur(6px); }
+.hero-titulo { font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.08; margin: 0 0 18px; font-weight: 750; letter-spacing: -.02em; }
+.hero-texto { font-size: clamp(1rem, 1.6vw, 1.15rem); line-height: 1.6; color: rgba(255, 255, 255, .88); margin: 0 0 30px; max-width: 600px; }
+.hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.hero .botao-principal { background: #fff; color: #003366; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.hero .botao-principal:hover { background: #eef4ff; }
+.botao-fantasma { color: #fff; text-decoration: none; font-weight: 600; padding: 14px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .35); }
+.botao-fantasma:hover { background: rgba(255, 255, 255, .1); }
+.hero-credito { position: absolute; z-index: 1; right: 16px; bottom: 10px; margin: 0; font-size: .7rem; color: rgba(255, 255, 255, .7); }
+.hero-credito a { color: inherit; text-decoration: none; }
+.hero-credito a:hover { text-decoration: underline; }
+
+.secao { max-width: 1080px; margin: 0 auto; padding: 72px 24px 56px; }
+.secao-titulo { text-align: center; font-size: 1.8rem; margin: 0 0 32px; }
+.passos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.passo-cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 24px; }
+.passo-cartao h3 { margin: 14px 0 6px; font-size: 1.1rem; }
+.passo-cartao p { margin: 0; color: var(--suave); line-height: 1.55; }
+.passo-numero { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #003366, #00843d); }
+.numeros { text-align: center; color: var(--suave); margin: 32px 0 20px; }
+.centro { text-align: center; }
+.pagina-inicio .rodape { text-align: center; }

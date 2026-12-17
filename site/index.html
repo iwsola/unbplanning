@@ -3,70 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grade Horária UnB</title>
+  <title>Grade Horária UnB · Monte sua grade do semestre</title>
+  <meta name="description" content="Monte sua grade horária da UnB: obrigatórias do seu semestre, pré-requisitos e turmas sem choque de horário.">
+  <meta name="claude:search" content="Site para estudantes de graduação da UnB montarem a grade horária do semestre. A página inicial mostra fotos do campus Darcy Ribeiro e um botão para começar; depois o estudante escolhe curso, currículo e semestre e monta a grade com as turmas ofertadas, vendo pré-requisitos e choques de horário.">
   <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
   <script>
-    // Aplica o tema antes de desenhar a página (evita piscar branco no modo escuro).
     (function () {
-      var t = localStorage.getItem('grade-unb-tema');
+      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
       if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
       document.documentElement.dataset.tema = t;
     })();
   </script>
 </head>
-<body>
-  <header class="topo">
-    <img class="logo" src="img/unb.png" alt="Logo da UnB">
-    <h1>Grade Horária <span>UnB</span></h1>
-    <p id="periodo" class="periodo"></p>
-    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
-  </header>
+<body class="pagina-inicio">
+  <section class="hero">
+    <div class="hero-fotos" id="fotos" aria-hidden="true"></div>
+    <div class="hero-veu" aria-hidden="true"></div>
 
-  <section class="filtros" aria-label="Escolha do curso">
-    <label>Curso
-      <select id="curso"><option value="">Carregando…</option></select>
-    </label>
-    <label>Currículo
-      <select id="curriculo" disabled></select>
-    </label>
-    <label>Semestre que você vai cursar
-      <select id="semestre" disabled></select>
-    </label>
-    <label class="check">
-      <input type="checkbox" id="atrasadas"> Mostrar também obrigatórias de semestres anteriores
-    </label>
+    <header class="topo topo-hero">
+      <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><span class="marca-nome">Grade Horária</span></a>
+      <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+    </header>
+
+    <div class="hero-conteudo">
+      <p class="hero-selo" id="selo">Universidade de Brasília · Graduação</p>
+      <h1 class="hero-titulo">Sua grade do semestre,<br>sem planilha e sem choque de horário.</h1>
+      <p class="hero-texto">Escolha seu curso e o semestre que vai cursar. A gente sugere as obrigatórias, mostra os pré-requisitos e as turmas ofertadas, e você monta a grade em poucos cliques.</p>
+      <div class="hero-acoes">
+        <a class="botao-principal botao-grande" href="curso.html">Organizar minha grade</a>
+        <a class="botao-fantasma" href="#como-funciona">Como funciona</a>
+      </div>
+    </div>
+
+    <p class="hero-credito" id="credito"></p>
   </section>
 
-  <main class="layout">
-    <section class="coluna-disciplinas" aria-label="Disciplinas sugeridas">
-      <div class="cabecalho-lista">
-        <h2 id="titulo-lista">Escolha o seu curso</h2>
-        <div class="busca">
-          <input id="busca" type="search" placeholder="Adicionar outra disciplina do currículo (nome ou código)" disabled autocomplete="off">
-          <ul id="sugestoes" class="sugestoes" hidden></ul>
-        </div>
+  <main>
+    <section id="como-funciona" class="secao">
+      <h2 class="secao-titulo">Como funciona</h2>
+      <ol class="passos">
+        <li class="passo-cartao">
+          <span class="passo-numero">1</span>
+          <h3>Escolha seu curso</h3>
+          <p>Selecione o curso, o currículo e o semestre em que você está.</p>
+        </li>
+        <li class="passo-cartao">
+          <span class="passo-numero">2</span>
+          <h3>Veja as obrigatórias</h3>
+          <p>As disciplinas do seu semestre aparecem com os pré-requisitos e todas as turmas ofertadas.</p>
+        </li>
+        <li class="passo-cartao">
+          <span class="passo-numero">3</span>
+          <h3>Monte a grade</h3>
+          <p>Escolha as turmas e veja a semana montada, com os choques de horário destacados.</p>
+        </li>
+      </ol>
+      <p class="numeros" id="numeros"></p>
+      <div class="centro">
+        <a class="botao-principal botao-grande" href="curso.html">Organizar minha grade</a>
       </div>
-      <div id="lista" class="lista"></div>
     </section>
-
-    <aside class="coluna-grade" aria-label="Sua grade">
-      <div class="grade-topo">
-        <h2>Sua grade</h2>
-        <div id="resumo" class="resumo"></div>
-      </div>
-      <div class="grade-rolagem">
-        <table id="grade" class="grade"></table>
-      </div>
-      <ul id="escolhidas" class="escolhidas"></ul>
-      <button id="limpar" class="botao-secundario" type="button" hidden>Limpar grade</button>
-    </aside>
   </main>
 
   <footer class="rodape">
-    Dados públicos do SIGAA/UnB. Confira sempre no SIGAA antes de se matricular.
+    Projeto independente, sem vínculo oficial com a UnB. Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.
   </footer>
 
-  <script src="app.js"></script>
+  <script src="comum.js"></script>
+  <script src="inicio.js"></script>
 </body>
 </html>

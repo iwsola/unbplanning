@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Escolha seu curso · Grade Horária UnB</title>
+  <link rel="icon" href="img/unb.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script>
+    (function () {
+      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+      document.documentElement.dataset.tema = t;
+    })();
+  </script>
+</head>
+<body class="pagina-curso">
+  <header class="topo">
+    <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><h1>Grade Horária <span>UnB</span></h1></a>
+    <p id="periodo" class="periodo"></p>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+  </header>
+
+  <main class="escolha">
+    <span class="passo">Passo 1 de 2</span>
+    <h2 class="escolha-titulo">Qual é o seu curso?</h2>
+    <p class="suave">Escolha o curso e o currículo em que você está. Na próxima tela você monta a grade do semestre.</p>
+
+    <div class="busca-curso">
+      <input id="filtro" type="search" placeholder="Busque pelo nome do curso" autocomplete="off" aria-label="Buscar curso">
+    </div>
+    <div id="cursos" class="cursos" role="radiogroup" aria-label="Cursos"></div>
+
+    <div id="detalhes" class="detalhes-curso" hidden>
+      <div class="detalhes-campos">
+        <label>Currículo
+          <select id="curriculo"></select>
+        </label>
+        <label>Semestre que você vai cursar
+          <select id="semestre"></select>
+        </label>
+      </div>
+      <p id="dica-curriculo" class="suave pequeno"></p>
+      <button id="continuar" class="botao-principal" type="button">Montar minha grade →</button>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    Dados públicos do SIGAA/UnB. Confira sempre no SIGAA antes de se matricular.
+  </footer>
+
+  <script src="comum.js"></script>
+  <script src="curso.js"></script>
+</body>
+</html>
