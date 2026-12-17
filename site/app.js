@@ -144,7 +144,8 @@ async function iniciar() {
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
   $('nome-grade').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarGrade(false); });
   $('nova-grade').addEventListener('click', novaGrade);
-  $('exportar-png').addEventListener('click', exportarPNG);
+  $('exportar-png').addEventListener('click', () => exportarGrade('png'));
+  $('exportar-pdf').addEventListener('click', () => exportarGrade('pdf'));
   configurarBusca();
   $('compartilhar').addEventListener('click', compartilhar);
   await escolherCurriculo(cur.id, s);
@@ -589,11 +590,11 @@ async function compartilhar() {
   }
 }
 
-// ---------- Exportar como PNG (desenha a grade num canvas, sem bibliotecas) ----------
-function exportarPNG() {
+// ---------- Exportar como PNG ou PDF (desenha a grade num canvas, sem bibliotecas) ----------
+function exportarGrade(formato = 'png') {
   const comps = porCodigo();
   const cods = Object.keys(estado.escolhidas).sort();
-  if (!cods.length) { avisar('Escolha pelo menos uma turma antes de baixar a imagem.', true); return; }
+  if (!cods.length) { avisar(`Escolha pelo menos uma turma antes de baixar ${formato === 'pdf' ? 'o PDF' : 'a imagem'}.`, true); return; }
   const usados = cods.flatMap((c) => estado.escolhidas[c].aulas);
   const dias = Object.keys(DIAS).filter((d) => d !== '7' || usados.some((a) => a[0] === '7'));
   // Só as faixas do dia que têm aula (com uma linha de folga), para a imagem não ficar enorme.
@@ -720,14 +721,64 @@ function exportarPNG() {
 
   const nomeArq = (g ? g.nome : 'minha-grade').normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'grade';
-  cv.toBlob((blob) => {
-    if (!blob) { avisar('Não foi possível gerar a imagem.', true); return; }
+  const baixar = (blob, ext, msg) => {
     const url = URL.createObjectURL(blob);
-    const a = el('a', { href: url, download: `${nomeArq}.png` });
+    const a = el('a', { href: url, download: `${nomeArq}.${ext}` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    avisar('Imagem gerada. Confira seus downloads.');
+    avisar(msg);
+  };
+  if (formato === 'pdf') {
+    cv.toBlob(async (blob) => {
+      if (!blob) { avisar('Não foi possível gerar o PDF.', true); return; }
+      const jpeg = new Uint8Array(await blob.arrayBuffer());
+      baixar(montarPDF(jpeg, cv.width, cv.height, g ? g.nome : 'Minha grade'), 'pdf', 'PDF gerado. Confira seus downloads.');
+    }, 'image/jpeg', 0.92);
+    return;
+  }
+  cv.toBlob((blob) => {
+    if (!blob) { avisar('Não foi possível gerar a imagem.', true); return; }
+    baixar(blob, 'png', 'Imagem gerada. Confira seus downloads.');
   }, 'image/png');
+}
+
+// PDF mínimo (uma página A4) com a imagem JPEG da grade centralizada. Escrito à mão para não
+// depender de biblioteca externa (a CSP só permite scripts do próprio site).
+function montarPDF(jpeg, largPx, altPx, tituloDoc) {
+  const retrato = altPx >= largPx * 0.75;
+  const [PW, PH] = retrato ? [595.28, 841.89] : [841.89, 595.28];
+  const margem = 28;
+  const k = Math.min((PW - 2 * margem) / largPx, (PH - 2 * margem) / altPx);
+  const w = largPx * k, h = altPx * k;
+  const x = (PW - w) / 2, y = PH - margem - h; // encostado no topo da página
+  const n = (v) => v.toFixed(2);
+  // Título em UTF-16BE (hex) para aceitar acentos.
+  const hex = (t) => 'FEFF' + Array.from(t.slice(0, 120)).map((ch) => {
+    const c = ch.codePointAt(0);
+    const u = c > 0xffff ? [0xd800 + ((c - 0x10000) >> 10), 0xdc00 + ((c - 0x10000) & 0x3ff)] : [c];
+    return u.map((v) => v.toString(16).padStart(4, '0')).join('');
+  }).join('').toUpperCase();
+  const conteudo = `q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(y)} cm /Im0 Do Q`;
+  const cod = new TextEncoder();
+  const partes = [];
+  let tam = 0;
+  const offsets = [];
+  const add = (p) => { const b = typeof p === 'string' ? cod.encode(p) : p; partes.push(b); tam += b.length; };
+  const obj = (i, corpo) => { offsets[i] = tam; add(`${i} 0 obj\n`); corpo(); add('\nendobj\n'); };
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => {
+    add(`<< /Type /XObject /Subtype /Image /Width ${largPx} /Height ${altPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    add(jpeg); add('\nendstream');
+  });
+  obj(5, () => add(`<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`));
+  obj(6, () => add(`<< /Title <${hex(tituloDoc)}> /Producer (UnB Planning) >>`));
+  const xref = tam;
+  add(`xref\n0 7\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`);
+  add(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(partes, { type: 'application/pdf' });
 }
 
 function configurarBusca() {
