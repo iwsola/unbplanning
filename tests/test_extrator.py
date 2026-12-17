@@ -109,3 +109,19 @@ def test_grafia():
     assert g.corrigir("ENGENHARIA ELETRONICA") == "ENGENHARIA ELETRÔNICA"
     assert g.corrigir("RELATORIO DE ESTAGIO") == "RELATÓRIO DE ESTAGIO"
     assert g.corrigir("FÍSICA 1") == "FÍSICA 1"
+
+
+def test_formato_compacto(tmp_path):
+    import gzip
+    import json
+    from extrator.coleta import ler_json
+    d = {"nomes": {"CIC0004": ["ALGORITMOS", 90], "MAT0025": ["CALCULO 1", 90]},
+         "curs": [[1, 10, 1, "1856/4", "M", "2026.2", 3200, 400, ["CIC0004o1", "MAT0025p"]]]}
+    arq = tmp_path / "c.json.gz"
+    arq.write_bytes(gzip.compress(json.dumps(d).encode()))
+    c = ler_json(arq)["curriculos"][0]
+    assert c["curriculo_id"] == 10 and c["ativo"] is True
+    assert c["componentes"] == [
+        {"codigo": "CIC0004", "nome": "ALGORITMOS", "ch": 90, "tipo": "obrigatoria", "nivel": 1},
+        {"codigo": "MAT0025", "nome": "CALCULO 1", "ch": 90, "tipo": "optativa", "nivel": None},
+    ]
