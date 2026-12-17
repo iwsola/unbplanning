@@ -371,4 +371,4 @@ button.botao-conta { padding: 6px 14px; }
 .slot-google > div > :not(iframe) { display: none !important; }
 .slot-google svg { display: none !important; }
 .slot-google { overflow: hidden; font-size: 0; color: transparent; }
-.slot-google > .botao-google { font-size: 1rem; color: #fff; }
+.slot-google > .botao-google { font-size: 1rem; }
