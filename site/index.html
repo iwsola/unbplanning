@@ -4,12 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grade Horária UnB</title>
+  <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
+  <script>
+    // Aplica o tema antes de desenhar a página (evita piscar branco no modo escuro).
+    (function () {
+      var t = localStorage.getItem('grade-unb-tema');
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+      document.documentElement.dataset.tema = t;
+    })();
+  </script>
 </head>
 <body>
   <header class="topo">
+    <img class="logo" src="img/unb.png" alt="Logo da UnB">
     <h1>Grade Horária <span>UnB</span></h1>
     <p id="periodo" class="periodo"></p>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
   </header>
 
   <section class="filtros" aria-label="Escolha do curso">
