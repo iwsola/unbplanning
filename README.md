@@ -88,3 +88,13 @@ python -m pytest
 
 Extração de cursos, currículos e turmas pronta. Site com sugestão de obrigatórias por semestre,
 pré-requisitos e montagem da grade. Falta coletar os pré-requisitos (coletor pronto).
+
+## Deploy (Vercel)
+
+O site é estático e não tem build. O `vercel.json` na raiz manda a Vercel publicar a pasta `site/` sem rodar comandos.
+
+1. Em vercel.com, clique em **Add New → Project** e importe o repositório `grade-horaria-unb` do GitHub.
+2. Deixe **Framework Preset** em *Other* e não mude nada mais: o `vercel.json` já define a pasta de saída.
+3. Cada push no `main` publica em produção, e cada PR ganha um link de prévia.
+
+Para atualizar os dados, rode o coletor e o importador e faça commit de `site/dados`.
