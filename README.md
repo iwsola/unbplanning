@@ -29,6 +29,7 @@ compare as turmas ofertadas e salve quantos planos quiser.
 - [Rodando localmente](#rodando-localmente)
 - [Atualizando os dados](#atualizando-os-dados)
 - [Deploy](#deploy)
+- [Link de compartilhamento, login e segurança](#link-de-compartilhamento-login-e-segurança)
 - [Fluxo de desenvolvimento](#fluxo-de-desenvolvimento)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Banco de dados](#banco-de-dados)
@@ -170,6 +171,31 @@ O `vercel.json` publica a pasta `site/` sem build, com cache para `dados/` (1 ho
 1. Em [vercel.com](https://vercel.com), entre com o GitHub e clique em **Add New → Project**.
 2. Importe `grade-horaria-unb`. Deixe o *Framework Preset* em **Other** e clique em **Deploy**.
 3. A partir daí, cada merge no `main` publica em produção, e cada PR ganha um link de prévia.
+
+## Link de compartilhamento, login e segurança
+
+**Link de compartilhamento.** "Copiar link" coloca a grade inteira no fragmento da URL (`grade.html#g=...`, JSON em base64url). O fragmento nunca chega a nenhum servidor. Quem abre vê a grade e pode salvar uma cópia; a URL é limpa logo depois de lida. Todo dado vindo de link, nuvem ou `localStorage` passa por `validarGrade()` (`site/comum.js`): tipos, formatos de código/turma e tamanhos são conferidos e o resto é descartado. Nada é inserido como HTML.
+
+**Login (opcional).** Com o Supabase configurado, a tela inicial oferece **Entrar com Google** ou **Usar como convidado**. Convidado continua 100% local. Com login, as grades salvas sincronizam entre aparelhos (`site/nuvem.js`). Sem configuração (`site/config.js` vazio), o site funciona só no modo local, como antes.
+
+Padrões de segurança adotados:
+
+- OAuth com **PKCE** (`flowType: 'pkce'`), sem token na URL; `prompt=select_account` para computador compartilhado.
+- No navegador vai só a **chave anon/publishable**. A `service_role` nunca entra no repositório nem no site.
+- Tabela `public.grades` com **RLS ligada e forçada**: cada usuário só lê/escreve as próprias linhas (`(select auth.uid()) = user_id`); o papel `anon` não tem acesso. Limites no banco: formato do id, tamanho do nome e do JSON, 100 grades por usuário. Ver `supabase/migrations/`.
+- `apagar_minha_conta()` (security definer, `search_path` vazio, sem parâmetros) permite ao usuário apagar conta e dados (LGPD).
+- Ao **sair**, as grades da conta são removidas deste navegador.
+- Biblioteca `supabase-js` 2.120.1 **servida do próprio site** (`site/vendor/`, integridade conferida com o pacote do npm), sem CDN de terceiros.
+- Cabeçalhos no `vercel.json`: **CSP** estrita (`script-src 'self'`, `style-src 'self'`, sem `unsafe-inline`, `frame-ancestors 'none'`, `connect-src` só para o Supabase), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`. Nenhum script ou estilo inline nas páginas.
+
+### Configurando o Supabase
+
+1. Crie um projeto em [supabase.com](https://supabase.com) (região São Paulo).
+2. No **SQL Editor**, rode `supabase/migrations/20261217000000_grades.sql`.
+3. No Google Cloud Console, crie um **ID do cliente OAuth** (Aplicativo da Web) com a URI de redirecionamento `https://<projeto>.supabase.co/auth/v1/callback`.
+4. Em **Authentication → Sign In / Providers**: ative o Google com o Client ID e o secret; desative e-mail/senha e os demais provedores.
+5. Em **Authentication → URL Configuration**: *Site URL* = URL de produção; *Redirect URLs* = `https://<produção>/curso.html`, `https://<produção>/grade.html` (e `http://localhost:8000/curso.html`, `http://localhost:8000/grade.html` para testar local).
+6. Copie a *Project URL* e a chave **anon/publishable** para `site/config.js`, e troque `https://*.supabase.co` pelo endereço exato do projeto no `connect-src` do `vercel.json`.
 
 ## Fluxo de desenvolvimento
 

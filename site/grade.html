@@ -6,19 +6,13 @@
   <title>Montar grade · Grade Horária UnB</title>
   <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
-  <script>
-    // Aplica o tema antes de desenhar a página (evita piscar branco no modo escuro).
-    (function () {
-      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
-      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
-      document.documentElement.dataset.tema = t;
-    })();
-  </script>
+  <script src="tema.js"></script>
 </head>
 <body>
   <header class="topo">
     <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><h1>Grade Horária <span>UnB</span></h1></a>
     <p id="periodo" class="periodo"></p>
+    <div id="conta" class="conta" hidden></div>
     <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
   </header>
 
@@ -74,10 +68,12 @@
         </div>
         <div class="acoes-grade">
           <button id="salvar-nova" class="botao-secundario" type="button" hidden>Salvar como nova</button>
+          <button id="compartilhar" class="botao-secundario" type="button">Copiar link</button>
           <button id="exportar-png" class="botao-secundario" type="button">Baixar imagem (PNG)</button>
           <button id="nova-grade" class="botao-secundario" type="button">Começar outra</button>
           <button id="limpar" class="botao-secundario" type="button" hidden>Tirar todas as turmas</button>
         </div>
+        <input id="link-gerado" class="link-gerado" type="text" readonly hidden aria-label="Link da grade">
         <p id="aviso-grade" class="aviso-grade" role="status"></p>
       </section>
 
@@ -108,6 +104,8 @@
   </footer>
 
   <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

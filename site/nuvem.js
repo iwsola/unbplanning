@@ -1,0 +1,266 @@
+'use strict';
+// Login com Google (Supabase Auth, fluxo PKCE) e sincronização das grades salvas.
+//
+// O modo local continua sendo o padrão: sem login, nada sai do navegador.
+// Com login, as grades salvas vão para a tabela public.grades, protegida por
+// RLS (cada usuário só lê e escreve as próprias linhas).
+//
+// Regras de sincronização:
+// - grade só local (sem nuvemEm) → sobe para a nuvem;
+// - grade nos dois lados → fica a versão com atualizadaEm mais recente;
+// - grade que já esteve na nuvem (tem nuvemEm) e sumiu de lá → foi apagada em
+//   outro aparelho, então sai daqui também;
+// - exclusões feitas aqui (registrarExclusao) são apagadas na nuvem.
+
+const Nuvem = (() => {
+  const cfg = window.GRADE_CONFIG || {};
+  const configurado = /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.supabaseUrl || '')
+    && typeof cfg.supabaseAnonKey === 'string' && cfg.supabaseAnonKey.length > 20;
+  const BIBLIOTECA = 'vendor/supabase-2.120.1.js';
+  const CHAVE_MODO = 'grade-unb-modo'; // 'convidado' | 'conta'
+  const LIMITE_GRADES = 100;
+
+  let cliente = null;
+  let usuario = null;
+  let pronto = null;
+  let sincronizando = false, pendente = false, timer = null;
+  let estadoSync = { texto: '', erro: false };
+
+  const emitir = (nome) => document.dispatchEvent(new CustomEvent(nome));
+  const lerModo = () => { try { return localStorage.getItem(CHAVE_MODO); } catch { return null; } };
+  const gravarModo = (m) => { try { localStorage.setItem(CHAVE_MODO, m); } catch { /* sem armazenamento */ } };
+
+  function carregarBiblioteca() {
+    if (window.supabase?.createClient) return Promise.resolve();
+    return new Promise((ok, falha) => {
+      const s = document.createElement('script');
+      s.src = BIBLIOTECA;
+      s.onload = ok;
+      s.onerror = () => falha(new Error('não foi possível carregar a biblioteca de login'));
+      document.head.append(s);
+    });
+  }
+
+  async function iniciar() {
+    if (!configurado) { emitir('conta-mudou'); return; }
+    try {
+      await carregarBiblioteca();
+      cliente = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+        auth: {
+          flowType: 'pkce',          // troca de código com verificador, nada de token na URL
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,  // conclui o login ao voltar do Google (?code=...)
+          storageKey: 'grade-unb-auth',
+        },
+      });
+      // Erro devolvido pelo provedor (ex.: usuário cancelou no Google).
+      const params = new URLSearchParams(location.search);
+      if (params.has('error')) {
+        estadoSync = { texto: 'O login não foi concluído. Tente de novo.', erro: true };
+      }
+      const { data } = await cliente.auth.getSession();
+      usuario = data.session?.user ?? null;
+      // Tira ?code=/?error= da barra de endereço depois da troca.
+      if (params.has('code') || params.has('error')) history.replaceState(null, '', location.pathname + location.hash);
+
+      cliente.auth.onAuthStateChange((_evento, sessao) => {
+        const antes = usuario?.id;
+        usuario = sessao?.user ?? null;
+        if (usuario && usuario.id !== antes) agendar(0);
+        emitir('conta-mudou');
+      });
+      document.addEventListener('grades-mudaram', () => agendar());
+      window.addEventListener('online', () => agendar(0));
+      if (usuario) { gravarModo('conta'); agendar(0); }
+    } catch (e) {
+      console.warn('[nuvem]', e);
+      estadoSync = { texto: 'Login indisponível no momento. Suas grades continuam salvas neste navegador.', erro: true };
+      cliente = null;
+    }
+    emitir('conta-mudou');
+  }
+
+  function agendar(ms = 800) {
+    if (!usuario || !cliente) return;
+    clearTimeout(timer);
+    timer = setTimeout(sincronizar, ms);
+  }
+
+  const lerExcluidas = () => { try { return JSON.parse(localStorage.getItem(CHAVE_EXCLUIDAS)) || []; } catch { return []; } };
+  const limparExcluidas = (ids) => {
+    try { localStorage.setItem(CHAVE_EXCLUIDAS, JSON.stringify(lerExcluidas().filter((x) => !ids.includes(x)))); } catch { /* */ }
+  };
+  const dadosDe = (g) => ({
+    curso: g.curso, curriculo: g.curriculo, semestre: g.semestre, atrasadas: g.atrasadas,
+    extras: g.extras, escolhidas: g.escolhidas, periodo: g.periodo, criadaEm: g.criadaEm,
+  });
+
+  async function sincronizar() {
+    if (!usuario || !cliente) return;
+    if (sincronizando) { pendente = true; return; }
+    if (!navigator.onLine) { estadoSync = { texto: 'Sem internet: sincroniza quando a conexão voltar.', erro: false }; emitir('conta-mudou'); return; }
+    sincronizando = true;
+    estadoSync = { texto: 'Sincronizando…', erro: false };
+    emitir('conta-mudou');
+    try {
+      // 1. Exclusões feitas neste navegador.
+      const excluidas = lerExcluidas().filter((id) => RE_ID.test(id));
+      if (excluidas.length) {
+        const { error } = await cliente.from('grades').delete().in('id', excluidas);
+        if (error) throw error;
+        limparExcluidas(excluidas);
+      }
+      // 2. O que está na nuvem (RLS devolve só as linhas deste usuário).
+      const { data, error } = await cliente.from('grades')
+        .select('id, nome, dados, atualizada_em').order('atualizada_em', { ascending: false }).limit(LIMITE_GRADES);
+      if (error) throw error;
+      const remotas = new Map();
+      for (const r of data || []) {
+        const g = validarGrade({ ...(r.dados || {}), id: r.id, nome: r.nome, atualizadaEm: r.atualizada_em }, { exigeId: true });
+        if (g) remotas.set(g.id, g);
+      }
+      // 3. Junta com as locais.
+      const agora = new Date().toISOString();
+      const final = [], subir = [];
+      for (const l of listarGrades()) {
+        const r = remotas.get(l.id);
+        if (!r) {
+          if (l.nuvemEm) continue; // apagada em outro aparelho
+          subir.push(l); final.push(l);
+          continue;
+        }
+        remotas.delete(l.id);
+        if ((l.atualizadaEm || '') > (r.atualizadaEm || '')) { subir.push(l); final.push(l); }
+        else final.push({ ...r, nuvemEm: r.atualizadaEm });
+      }
+      for (const r of remotas.values()) final.push({ ...r, nuvemEm: r.atualizadaEm });
+      // 4. Sobe o que é novo ou mais recente aqui.
+      if (subir.length) {
+        const linhas = subir.slice(0, LIMITE_GRADES).map((g) => ({
+          user_id: usuario.id, id: g.id, nome: g.nome || 'Sem nome', dados: dadosDe(g), atualizada_em: g.atualizadaEm || agora,
+        }));
+        const { error: erroUp } = await cliente.from('grades').upsert(linhas, { onConflict: 'user_id,id' });
+        if (erroUp) throw erroUp;
+        for (const g of subir) g.nuvemEm = g.atualizadaEm || agora;
+      }
+      final.sort((a, b) => (b.atualizadaEm || '').localeCompare(a.atualizadaEm || ''));
+      gravarGrades(final, { silencioso: true });
+      estadoSync = { texto: 'Grades sincronizadas', erro: false };
+      emitir('grades-sincronizadas');
+    } catch (e) {
+      console.warn('[nuvem] sincronização', e);
+      estadoSync = { texto: 'Não foi possível sincronizar agora. Suas grades continuam salvas neste navegador.', erro: true };
+    } finally {
+      sincronizando = false;
+      emitir('conta-mudou');
+      if (pendente) { pendente = false; agendar(); }
+    }
+  }
+
+  async function entrar(destino = location.pathname) {
+    if (!cliente) return;
+    gravarModo('conta');
+    const pagina = /\/(curso|grade)\.html$/.test(destino) ? destino : '/curso.html';
+    const { error } = await cliente.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: new URL(pagina, location.origin).href,
+        queryParams: { prompt: 'select_account' }, // computador compartilhado: sempre pergunta a conta
+      },
+    });
+    if (error) { estadoSync = { texto: 'Não foi possível abrir o login do Google.', erro: true }; emitir('conta-mudou'); }
+  }
+
+  // Sair tira deste navegador as grades que estão na conta (importante em
+  // computador compartilhado). Grades que nunca foram para a nuvem ficam.
+  async function sair() {
+    if (!cliente) return;
+    // Antes de sair, tenta subir o que mudou aqui para não perder nada.
+    try { await sincronizar(); } catch { /* segue saindo */ }
+    await cliente.auth.signOut({ scope: 'local' });
+    gravarGrades(listarGrades().filter((g) => !g.nuvemEm), { silencioso: true });
+    try { localStorage.removeItem(CHAVE_EXCLUIDAS); } catch { /* */ }
+    gravarModo('convidado');
+    usuario = null;
+    estadoSync = { texto: '', erro: false };
+    emitir('grades-sincronizadas');
+    emitir('conta-mudou');
+  }
+
+  // Apaga a conta e todas as grades da nuvem (função apagar_minha_conta no banco).
+  // As grades continuam neste navegador, só que locais.
+  async function apagarConta() {
+    if (!cliente || !usuario) return false;
+    const { error } = await cliente.rpc('apagar_minha_conta');
+    if (error) { estadoSync = { texto: 'Não foi possível apagar seus dados agora.', erro: true }; emitir('conta-mudou'); return false; }
+    gravarGrades(listarGrades().map(({ nuvemEm, ...g }) => g), { silencioso: true });
+    await cliente.auth.signOut({ scope: 'local' });
+    gravarModo('convidado');
+    usuario = null;
+    estadoSync = { texto: 'Conta e grades da nuvem apagadas. As grades continuam neste navegador.', erro: false };
+    emitir('grades-sincronizadas');
+    emitir('conta-mudou');
+    return true;
+  }
+
+  function usarComoConvidado() { gravarModo('convidado'); }
+
+  pronto = iniciar();
+  return {
+    get configurado() { return configurado; },
+    get disponivel() { return !!cliente; },
+    get usuario() { return usuario; },
+    get estado() { return estadoSync; },
+    get modo() { return lerModo(); },
+    pronto, entrar, sair, apagarConta, sincronizar, usarComoConvidado,
+  };
+})();
+
+// ---------- Botão de conta no cabeçalho (curso.html e grade.html) ----------
+function renderConta() {
+  const caixa = $('conta');
+  if (!caixa) return;
+  caixa.replaceChildren();
+  caixa.hidden = !Nuvem.configurado;
+  if (!Nuvem.configurado) return;
+  const u = Nuvem.usuario;
+  if (!u) {
+    // Na página inicial os botões grandes do topo já oferecem o login.
+    if (document.body.classList.contains('pagina-inicio')) { caixa.hidden = true; return; }
+    caixa.append(el('button', {
+      type: 'button', class: 'botao-conta', disabled: !Nuvem.disponivel,
+      title: 'Entre para ter suas grades no PC e no celular', onclick: () => Nuvem.entrar(),
+    }, 'Entrar'));
+    if (Nuvem.estado.erro && Nuvem.estado.texto) caixa.append(el('span', { class: 'conta-aviso erro', role: 'status' }, Nuvem.estado.texto));
+    return;
+  }
+  const email = u.email || 'Conta Google';
+  const apagar = el('button', { type: 'button', class: 'perigo', onclick: async () => {
+    if (!apagar.classList.contains('confirmar')) {
+      apagar.classList.add('confirmar');
+      apagar.textContent = 'Confirmar: apagar conta e grades da nuvem';
+      setTimeout(() => { apagar.classList.remove('confirmar'); apagar.textContent = 'Apagar minha conta e dados'; }, 5000);
+      return;
+    }
+    await Nuvem.apagarConta();
+  } }, 'Apagar minha conta e dados');
+  const menu = el('details', { class: 'menu-conta' },
+    el('summary', { class: 'botao-conta', title: email, 'aria-label': `Conta: ${email}` },
+      el('span', { class: 'avatar', 'aria-hidden': 'true' }, email[0].toUpperCase()),
+      el('span', { class: 'conta-texto' }, Nuvem.estado.erro ? 'Não sincronizado' : 'Na nuvem')),
+    el('div', { class: 'menu-conta-painel' },
+      el('p', { class: 'conta-email' }, email),
+      el('p', { class: `conta-aviso${Nuvem.estado.erro ? ' erro' : ''}`, role: 'status' }, Nuvem.estado.texto || 'Grades sincronizadas'),
+      el('button', { type: 'button', onclick: () => Nuvem.sincronizar() }, 'Sincronizar agora'),
+      el('button', { type: 'button', onclick: () => Nuvem.sair() }, 'Sair'),
+      el('p', { class: 'pequeno suave' }, 'Ao sair, as grades da conta são removidas deste navegador.'),
+      apagar));
+  caixa.append(menu);
+}
+document.addEventListener('conta-mudou', renderConta);
+document.addEventListener('DOMContentLoaded', renderConta);
+document.addEventListener('click', (ev) => {
+  const m = document.querySelector('.menu-conta[open]');
+  if (m && !m.contains(ev.target)) m.open = false;
+});

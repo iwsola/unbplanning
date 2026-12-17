@@ -41,3 +41,29 @@ async function numeros() {
 
 fotosDoCampus();
 numeros();
+
+// Topo da página: com login configurado, oferece "Entrar com Google" ou
+// "Usar como convidado" (tudo fica só neste navegador). Sem configuração,
+// fica o botão "Organizar minha grade" de sempre.
+function renderAcoesHero() {
+  const caixa = $('acoes-hero');
+  if (!caixa || !Nuvem.configurado) return;
+  const comoFunciona = el('a', { class: 'botao-fantasma', href: '#como-funciona' }, 'Como funciona');
+  const u = Nuvem.usuario;
+  if (u) {
+    caixa.replaceChildren(
+      el('a', { class: 'botao-principal botao-grande', href: 'curso.html' }, 'Organizar minha grade'),
+      comoFunciona,
+      el('p', { class: 'hero-conta' }, `Conectado como ${u.email || 'sua conta Google'}. Suas grades ficam no PC e no celular.`));
+    return;
+  }
+  const aviso = Nuvem.estado.erro && Nuvem.estado.texto ? el('p', { class: 'hero-conta erro', role: 'status' }, Nuvem.estado.texto) : null;
+  caixa.replaceChildren(
+    el('button', { type: 'button', class: 'botao-principal botao-grande botao-google', disabled: !Nuvem.disponivel,
+      onclick: () => Nuvem.entrar('/curso.html') },
+      el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'),
+    el('a', { class: 'botao-fantasma botao-grande', href: 'curso.html', onclick: () => Nuvem.usarComoConvidado() }, 'Usar como convidado'),
+    el('p', { class: 'hero-conta' }, 'Com login, suas grades ficam salvas no PC e no celular. Como convidado, ficam só neste navegador.'),
+    ...(aviso ? [aviso] : []));
+}
+document.addEventListener('conta-mudou', renderAcoesHero);

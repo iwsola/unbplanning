@@ -97,10 +97,16 @@ async function iniciar() {
   $('semestre').addEventListener('change', (ev) => { escolha.semestre = Number(ev.target.value); });
   $('continuar').addEventListener('click', continuar);
 
+  if (location.search.includes('link=invalido')) {
+    $('aviso-curso').textContent = 'Esse link de grade está incompleto ou foi alterado. Peça um novo link a quem compartilhou.';
+    $('aviso-curso').hidden = false;
+  }
   renderSalvas();
   const s = carregarSalvo();
   if (s.curso && indice.cursos.some((c) => c.id === s.curso)) escolherCurso(s.curso, s);
   else renderCursos();
 }
+
+document.addEventListener('grades-sincronizadas', () => { if (indice) renderSalvas(); });
 
 iniciar();
