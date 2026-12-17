@@ -11,21 +11,6 @@ const AULAS = [
 const HORA = Object.fromEntries(AULAS.map(([k, i, f]) => [k, { inicio: i, fim: f }]));
 const CORES = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
 
-const $ = (id) => document.getElementById(id);
-const el = (tag, attrs = {}, ...filhos) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f.nodeType ? f : String(f));
-  return e;
-};
-const titulo = (s) => (s || '').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
-  .replace(/(?<=\s)(De|Da|Do|Das|Dos|E|Em|A|O|Para|À|Ao|Às|Aos|No|Na|Nos|Nas)(?=\s)/g, (m) => m.toLowerCase());
-
 // ---------- Estado ----------
 const estado = {
   indice: null, curso: null, curriculo: null, dados: null, semestre: null,
@@ -36,10 +21,7 @@ const porCodigo = () => Object.fromEntries((estado.dados?.componentes || []).map
 
 function salvar() {
   const { curso, curriculo, semestre, atrasadas, extras, escolhidas } = estado;
-  localStorage.setItem('grade-unb', JSON.stringify({ curso, curriculo, semestre, atrasadas, extras, escolhidas }));
-}
-function carregarSalvo() {
-  try { return JSON.parse(localStorage.getItem('grade-unb')) || {}; } catch { return {}; }
+  gravarSalvo({ curso, curriculo, semestre, atrasadas, extras, escolhidas });
 }
 
 // ---------- Horário: texto e conflitos ----------
@@ -111,73 +93,30 @@ function chipRequisito(codigo) {
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
-// ---------- Tema claro/escuro ----------
-function configurarTema() {
-  const botao = $('tema');
-  const sistema = matchMedia('(prefers-color-scheme: dark)');
-  const rotulo = () => { botao.textContent = document.documentElement.dataset.tema === 'escuro' ? '☀️ Modo claro' : '🌙 Modo escuro'; };
-  botao.addEventListener('click', () => {
-    const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
-    document.documentElement.dataset.tema = novo;
-    localStorage.setItem('grade-unb-tema', novo);
-    rotulo();
-  });
-  // Sem escolha salva, acompanha o sistema.
-  sistema.addEventListener('change', (ev) => {
-    if (localStorage.getItem('grade-unb-tema')) return;
-    document.documentElement.dataset.tema = ev.matches ? 'escuro' : 'claro';
-    rotulo();
-  });
-  rotulo();
-}
-
 // ---------- Interface ----------
 async function iniciar() {
-  configurarTema();
+  const s = carregarSalvo();
+  if (!s.curso || !s.curriculo) { location.replace('curso.html'); return; }
   try {
-    estado.indice = await (await fetch('dados/indice.json')).json();
+    estado.indice = await carregarIndice();
   } catch (e) {
-    $('curso').innerHTML = '<option>Não foi possível carregar os dados</option>';
+    $('lista').innerHTML = '<p class="vazio">Não foi possível carregar os dados.</p>';
     return;
   }
   const { ano, periodo, cursos } = estado.indice;
+  const curso = cursos.find((c) => c.id === s.curso);
+  const cur = curso?.curriculos.find((r) => r.id === s.curriculo);
+  if (!cur) { location.replace('curso.html'); return; }
+  estado.curso = curso.id;
   $('periodo').textContent = ano ? `Turmas de ${ano}.${periodo}` : '';
-  const sel = $('curso');
-  sel.innerHTML = '';
-  sel.append(el('option', { value: '' }, 'Selecione o curso'));
-  for (const c of cursos) {
-    const extra = [c.turno && titulo(c.turno), c.grau && titulo(c.grau), c.sede && c.sede !== 'BRASÍLIA' ? titulo(c.sede) : null]
-      .filter(Boolean).join(', ');
-    sel.append(el('option', { value: c.id }, `${titulo(c.nome)}${extra ? ` (${extra})` : ''}`));
-  }
+  $('curso-atual').textContent = nomeCurso(curso);
+  $('curriculo-atual').textContent = `Currículo ${cur.codigo}${cur.vigor ? ` · desde ${cur.vigor}` : ''}`;
 
-  sel.addEventListener('change', () => escolherCurso(Number(sel.value) || null));
-  $('curriculo').addEventListener('change', (ev) => escolherCurriculo(Number(ev.target.value)));
   $('semestre').addEventListener('change', (ev) => { estado.semestre = Number(ev.target.value); salvar(); renderLista(); });
   $('atrasadas').addEventListener('change', (ev) => { estado.atrasadas = ev.target.checked; salvar(); renderLista(); });
   $('limpar').addEventListener('click', () => { estado.escolhidas = {}; salvar(); renderTudo(); });
   configurarBusca();
-
-  const s = carregarSalvo();
-  if (s.curso && cursos.some((c) => c.id === s.curso)) {
-    sel.value = s.curso;
-    await escolherCurso(s.curso, s);
-  }
-}
-
-async function escolherCurso(id, salvo = null) {
-  estado.curso = id;
-  const curso = estado.indice.cursos.find((c) => c.id === id);
-  const sel = $('curriculo');
-  sel.innerHTML = '';
-  sel.disabled = !curso;
-  if (!curso) { estado.dados = null; renderTudo(); return; }
-  for (const r of curso.curriculos) {
-    sel.append(el('option', { value: r.id }, `${r.codigo} · desde ${r.vigor || '?'}${r.ativo ? '' : ' (inativo)'}`));
-  }
-  const alvo = salvo?.curriculo && curso.curriculos.some((r) => r.id === salvo.curriculo) ? salvo.curriculo : curso.curriculos[0].id;
-  sel.value = alvo;
-  await escolherCurriculo(alvo, salvo);
+  await escolherCurriculo(cur.id, s);
 }
 
 async function escolherCurriculo(id, salvo = null) {
@@ -229,8 +168,8 @@ function renderLista() {
   const lista = $('lista');
   lista.innerHTML = '';
   if (!estado.dados) {
-    $('titulo-lista').textContent = 'Escolha o seu curso';
-    lista.append(el('p', { class: 'vazio' }, 'Selecione o curso, o currículo e o semestre para ver as obrigatórias sugeridas e as turmas.'));
+    $('titulo-lista').textContent = 'Carregando…';
+    lista.append(el('p', { class: 'vazio' }, 'Carregando disciplinas…'));
     return;
   }
   const { obrig, extras } = disciplinasVisiveis();

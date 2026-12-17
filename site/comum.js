@@ -1,0 +1,57 @@
+'use strict';
+// Funções usadas por todas as páginas (início, escolha do curso e grade).
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f.nodeType ? f : String(f));
+  return e;
+};
+const titulo = (s) => (s || '').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  .replace(/(?<=\s)(De|Da|Do|Das|Dos|E|Em|A|O|Para|À|Ao|Às|Aos|No|Na|Nos|Nas)(?=\s)/g, (m) => m.toLowerCase());
+
+
+const CHAVE = 'grade-unb';
+function carregarSalvo() {
+  try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; }
+}
+function gravarSalvo(obj) { localStorage.setItem(CHAVE, JSON.stringify(obj)); }
+
+async function carregarIndice() {
+  return (await fetch('dados/indice.json')).json();
+}
+
+function nomeCurso(c) {
+  const extra = [c.turno && titulo(c.turno), c.grau && titulo(c.grau), c.sede && c.sede !== 'BRASÍLIA' ? titulo(c.sede) : null]
+    .filter(Boolean).join(', ');
+  return `${titulo(c.nome)}${extra ? ` (${extra})` : ''}`;
+}
+
+// ---------- Tema claro/escuro ----------
+function configurarTema() {
+  const botao = $('tema');
+  if (!botao) return;
+  const sistema = matchMedia('(prefers-color-scheme: dark)');
+  const rotulo = () => { botao.textContent = document.documentElement.dataset.tema === 'escuro' ? '☀️ Modo claro' : '🌙 Modo escuro'; };
+  botao.addEventListener('click', () => {
+    const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+    document.documentElement.dataset.tema = novo;
+    localStorage.setItem('grade-unb-tema', novo);
+    rotulo();
+  });
+  // Sem escolha salva, acompanha o sistema.
+  sistema.addEventListener('change', (ev) => {
+    if (localStorage.getItem('grade-unb-tema')) return;
+    document.documentElement.dataset.tema = ev.matches ? 'escuro' : 'claro';
+    rotulo();
+  });
+  rotulo();
+}
+
+document.addEventListener('DOMContentLoaded', configurarTema);
