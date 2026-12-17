@@ -111,8 +111,29 @@ function chipRequisito(codigo) {
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
+// ---------- Tema claro/escuro ----------
+function configurarTema() {
+  const botao = $('tema');
+  const sistema = matchMedia('(prefers-color-scheme: dark)');
+  const rotulo = () => { botao.textContent = document.documentElement.dataset.tema === 'escuro' ? '☀️ Modo claro' : '🌙 Modo escuro'; };
+  botao.addEventListener('click', () => {
+    const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+    document.documentElement.dataset.tema = novo;
+    localStorage.setItem('grade-unb-tema', novo);
+    rotulo();
+  });
+  // Sem escolha salva, acompanha o sistema.
+  sistema.addEventListener('change', (ev) => {
+    if (localStorage.getItem('grade-unb-tema')) return;
+    document.documentElement.dataset.tema = ev.matches ? 'escuro' : 'claro';
+    rotulo();
+  });
+  rotulo();
+}
+
 // ---------- Interface ----------
 async function iniciar() {
+  configurarTema();
   try {
     estado.indice = await (await fetch('dados/indice.json')).json();
   } catch (e) {
