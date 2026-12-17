@@ -16,12 +16,17 @@ const estado = {
   indice: null, curso: null, curriculo: null, dados: null, semestre: null,
   atrasadas: false, extras: [], escolhidas: {}, // escolhidas: {codigo: turma}
   previa: null, // {codigo, turma} sob o mouse
+  aberta: null, // id da grade salva que está sendo editada
 };
 const porCodigo = () => Object.fromEntries((estado.dados?.componentes || []).map((c) => [c.codigo, c]));
 
+// Turmas guardadas só pelo código; horários vêm sempre dos dados atuais.
+const turmasEscolhidas = () => Object.fromEntries(Object.entries(estado.escolhidas).map(([c, t]) => [c, t.turma]));
+
 function salvar() {
-  const { curso, curriculo, semestre, atrasadas, extras, escolhidas } = estado;
-  gravarSalvo({ curso, curriculo, semestre, atrasadas, extras, escolhidas });
+  const { curso, curriculo, semestre, atrasadas, extras, aberta } = estado;
+  gravarSalvo({ curso, curriculo, semestre, atrasadas, extras, escolhidas: turmasEscolhidas(), aberta });
+  renderSalvamento();
 }
 
 // ---------- Horário: texto e conflitos ----------
@@ -115,6 +120,11 @@ async function iniciar() {
   $('semestre').addEventListener('change', (ev) => { estado.semestre = Number(ev.target.value); salvar(); renderLista(); });
   $('atrasadas').addEventListener('change', (ev) => { estado.atrasadas = ev.target.checked; salvar(); renderLista(); });
   $('limpar').addEventListener('click', () => { estado.escolhidas = {}; salvar(); renderTudo(); });
+  $('salvar-grade').addEventListener('click', () => salvarGrade(false));
+  $('salvar-nova').addEventListener('click', () => salvarGrade(true));
+  $('nome-grade').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarGrade(false); });
+  $('nova-grade').addEventListener('click', novaGrade);
+  $('exportar-png').addEventListener('click', exportarPNG);
   configurarBusca();
   await escolherCurriculo(cur.id, s);
 }
@@ -136,11 +146,18 @@ async function escolherCurriculo(id, salvo = null) {
     estado.atrasadas = !!salvo.atrasadas;
     estado.extras = (salvo.extras || []).filter((c) => comps[c]);
     // Usa a turma dos dados atuais (horário e vagas podem ter sido atualizados).
-    estado.escolhidas = Object.fromEntries(Object.entries(salvo.escolhidas || {})
-      .map(([c, t]) => [c, comps[c]?.turmas.find((x) => x.turma === t.turma)])
-      .filter(([, t]) => t));
+    const pares = Object.entries(salvo.escolhidas || {})
+      .map(([c, t]) => [c, comps[c]?.turmas.find((x) => x.turma === (typeof t === 'string' ? t : t?.turma))]);
+    estado.escolhidas = Object.fromEntries(pares.filter(([, t]) => t));
+    const sumiram = pares.filter(([, t]) => !t).map(([c]) => c);
+    estado.aberta = listarGrades().some((g) => g.id === salvo.aberta) ? salvo.aberta : null;
+    const g = gradeAberta();
+    $('nome-grade').value = g ? g.nome : '';
+    if (sumiram.length) {
+      avisar(`Turma${sumiram.length > 1 ? 's' : ''} que não existe${sumiram.length > 1 ? 'm' : ''} mais nesta oferta: ${sumiram.join(', ')}. Escolha outra.`, true);
+    }
   } else {
-    estado.semestre = 1; estado.extras = []; estado.escolhidas = {};
+    estado.semestre = 1; estado.extras = []; estado.escolhidas = {}; estado.aberta = null;
   }
   sel.value = estado.semestre;
   $('atrasadas').checked = estado.atrasadas;
@@ -301,6 +318,257 @@ function renderGrade() {
     : 'Escolha turmas para montar a grade';
   $('resumo').classList.toggle('alerta', choques > 0);
   $('limpar').hidden = !cods.length;
+  renderSalvamento();
+}
+
+// ---------- Grades salvas ----------
+const gradeAberta = () => listarGrades().find((g) => g.id === estado.aberta) || null;
+
+function assinatura(g) {
+  const esc = g.escolhidas || {};
+  return JSON.stringify([g.curriculo, Number(g.semestre), !!g.atrasadas, [...(g.extras || [])].sort(),
+    Object.keys(esc).sort().map((c) => [c, typeof esc[c] === 'string' ? esc[c] : esc[c]?.turma])]);
+}
+const gradeAtual = () => ({
+  curso: estado.curso, curriculo: estado.curriculo, semestre: estado.semestre, atrasadas: estado.atrasadas,
+  extras: [...estado.extras], escolhidas: turmasEscolhidas(),
+});
+
+let avisoTimer = null;
+function avisar(texto, erro = false) {
+  const p = $('aviso-grade');
+  p.textContent = texto;
+  p.classList.toggle('erro', erro);
+  clearTimeout(avisoTimer);
+  if (!erro) avisoTimer = setTimeout(() => { p.textContent = ''; }, 4000);
+}
+
+function salvarGrade(comoNova) {
+  const lista = listarGrades();
+  const atual = comoNova ? null : lista.find((g) => g.id === estado.aberta);
+  let nome = $('nome-grade').value.trim();
+  if (comoNova && atual === null && nome && nome === gradeAberta()?.nome) nome += ' (cópia)';
+  if (!nome) {
+    let n = lista.length + 1;
+    while (lista.some((g) => g.nome === `Grade ${n}`)) n++;
+    nome = `Grade ${n}`;
+  }
+  const agora = new Date().toISOString();
+  const { ano, periodo } = estado.indice;
+  const dados = { ...gradeAtual(), nome, periodo: ano ? `${ano}.${periodo}` : null, atualizadaEm: agora };
+  if (atual) Object.assign(atual, dados);
+  else {
+    const id = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    lista.unshift({ id, criadaEm: agora, ...dados });
+    estado.aberta = id;
+  }
+  const ok = gravarGrades(lista);
+  $('nome-grade').value = nome;
+  salvar();
+  avisar(ok ? `“${nome}” salva.` : `“${nome}” guardada só até fechar a página: este navegador não deixa salvar.`, !ok);
+}
+
+function novaGrade() {
+  estado.aberta = null;
+  estado.escolhidas = {};
+  estado.extras = [];
+  $('nome-grade').value = '';
+  salvar();
+  renderTudo();
+  avisar('Grade nova em branco. As grades salvas continuam na lista.');
+}
+
+function renderSalvamento() {
+  const g = gradeAberta();
+  const alterada = g && assinatura(g) !== assinatura(gradeAtual());
+  const ed = $('editando');
+  ed.innerHTML = '';
+  if (g) {
+    ed.append('Editando ', el('b', {}, g.nome),
+      alterada ? el('span', { class: 'pendente-salvar' }, ' · alterações não salvas') : ' · tudo salvo');
+  } else {
+    ed.append('Esta grade ainda não foi salva.');
+  }
+  $('salvar-grade').textContent = g ? 'Salvar alterações' : 'Salvar';
+  $('salvar-nova').hidden = !g;
+  renderListaGrades();
+}
+
+function renderListaGrades() {
+  const lista = listarGrades();
+  $('qtd-grades').textContent = lista.length ? `(${lista.length})` : '';
+  const ul = $('lista-grades');
+  ul.innerHTML = '';
+  if (!lista.length) { ul.append(el('li', { class: 'vazio' }, 'Nenhuma grade salva ainda.')); return; }
+  const cursos = Object.fromEntries((estado.indice?.cursos || []).map((c) => [c.id, c]));
+  for (const g of lista) {
+    const n = Object.keys(g.escolhidas || {}).length;
+    const curso = cursos[g.curso];
+    const detalhes = [curso ? titulo(curso.nome) : null, `${g.semestre}º sem`, `${n} disciplina${n === 1 ? '' : 's'}`,
+      g.atualizadaEm ? `salva em ${dataCurta(g.atualizadaEm)}` : null].filter(Boolean).join(' · ');
+    const excluir = el('button', { type: 'button', class: 'perigo', onclick: () => {
+      if (!excluir.classList.contains('confirmar')) {
+        excluir.classList.add('confirmar'); excluir.textContent = 'Confirmar';
+        setTimeout(() => { excluir.classList.remove('confirmar'); excluir.textContent = 'Excluir'; }, 4000);
+        return;
+      }
+      gravarGrades(listarGrades().filter((x) => x.id !== g.id));
+      if (estado.aberta === g.id) { estado.aberta = null; salvar(); }
+      renderSalvamento();
+      avisar(`“${g.nome}” excluída.`);
+    } }, 'Excluir');
+    ul.append(el('li', { class: g.id === estado.aberta ? 'atual' : null },
+      el('div', { class: 'info' }, el('b', {}, g.nome), el('small', {}, detalhes)),
+      g.id === estado.aberta ? null : el('button', { type: 'button', onclick: () => abrirGrade(g) }, 'Abrir'),
+      el('button', { type: 'button', title: 'Criar uma cópia para testar outra combinação', onclick: () => {
+        const copia = { ...structuredClone(g), id: `g${Date.now().toString(36)}`, nome: `${g.nome} (cópia)`,
+          criadaEm: new Date().toISOString(), atualizadaEm: new Date().toISOString() };
+        const l = listarGrades(); l.splice(l.findIndex((x) => x.id === g.id) + 1, 0, copia);
+        gravarGrades(l); renderListaGrades(); avisar(`Cópia “${copia.nome}” criada.`);
+      } }, 'Duplicar'),
+      excluir));
+  }
+}
+
+// ---------- Exportar como PNG (desenha a grade num canvas, sem bibliotecas) ----------
+function exportarPNG() {
+  const comps = porCodigo();
+  const cods = Object.keys(estado.escolhidas).sort();
+  if (!cods.length) { avisar('Escolha pelo menos uma turma antes de baixar a imagem.', true); return; }
+  const usados = cods.flatMap((c) => estado.escolhidas[c].aulas);
+  const dias = Object.keys(DIAS).filter((d) => d !== '7' || usados.some((a) => a[0] === '7'));
+  // Só as faixas do dia que têm aula (com uma linha de folga), para a imagem não ficar enorme.
+  const idx = usados.map((a) => AULAS.findIndex(([k]) => k === a.slice(1))).filter((i) => i >= 0);
+  const ini = Math.max(0, Math.min(...idx) - 1), fim = Math.min(AULAS.length - 1, Math.max(...idx) + 1);
+  const linhas = AULAS.slice(ini, fim + 1);
+
+  const L = 1200, M = 48, colHora = 96, altLinha = 40;
+  const colDia = (L - 2 * M - colHora) / dias.length;
+  const fonte = (peso, tam) => `${peso} ${tam}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const medir = document.createElement('canvas').getContext('2d');
+  // Legenda: uma linha por disciplina, quebrada se for longa.
+  const larguraTexto = L - 2 * M - 28;
+  const quebrar = (texto, f) => {
+    medir.font = f;
+    const palavras = texto.split(' '); const res = []; let linha = '';
+    for (const p of palavras) {
+      const t = linha ? `${linha} ${p}` : p;
+      if (medir.measureText(t).width > larguraTexto && linha) { res.push(linha); linha = p; } else linha = t;
+    }
+    if (linha) res.push(linha);
+    return res;
+  };
+  const legenda = cods.map((c) => {
+    const t = estado.escolhidas[c];
+    return {
+      c, cor: corDe(c),
+      l1: quebrar(`${c} · ${titulo(comps[c]?.nome || '')} · Turma ${t.turma}`, fonte(600, 17)),
+      l2: quebrar([descreverHorario(t.horario), t.local, titulo(limparDocente(t.docente))].filter(Boolean).join(' · '), fonte(400, 15)),
+    };
+  });
+  const altLegenda = legenda.reduce((s, x) => s + x.l1.length * 22 + x.l2.length * 20 + 12, 0);
+  const topoTabela = M + 110;
+  const altTabela = altLinha * (linhas.length + 1);
+  const H = topoTabela + altTabela + 36 + altLegenda + 50;
+
+  const escala = 2;
+  const cv = document.createElement('canvas');
+  cv.width = L * escala; cv.height = H * escala;
+  const ctx = cv.getContext('2d');
+  ctx.scale(escala, escala);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, L, H);
+  ctx.textBaseline = 'middle';
+
+  // Cabeçalho
+  const g = gradeAberta();
+  const curso = estado.indice.cursos.find((c) => c.id === estado.curso);
+  const cur = curso?.curriculos.find((r) => r.id === estado.curriculo);
+  const ch = cods.reduce((s, c) => s + (comps[c]?.ch || 0), 0);
+  ctx.fillStyle = '#003366'; ctx.fillRect(0, 0, L, 8);
+  ctx.fillStyle = '#111827'; ctx.font = fonte(700, 30);
+  ctx.fillText(g ? g.nome : 'Minha grade', M, M + 8);
+  ctx.fillStyle = '#4b5563'; ctx.font = fonte(400, 17);
+  const { ano, periodo } = estado.indice;
+  ctx.fillText([curso ? nomeCurso(curso) : null, cur ? `Currículo ${cur.codigo}` : null, `${estado.semestre}º semestre`,
+    ano ? `Oferta ${ano}.${periodo}` : null].filter(Boolean).join(' · '), M, M + 44);
+  ctx.fillText(`${cods.length} disciplina${cods.length > 1 ? 's' : ''} · ${ch}h · ${ch / 15} créditos`, M, M + 70);
+
+  // Tabela
+  ctx.font = fonte(600, 15); ctx.textAlign = 'center'; ctx.fillStyle = '#374151';
+  dias.forEach((d, i) => ctx.fillText(DIAS[d], M + colHora + colDia * (i + 0.5), topoTabela + altLinha / 2));
+  linhas.forEach(([k, hi], r) => {
+    const y = topoTabela + altLinha * (r + 1);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#374151'; ctx.font = fonte(600, 15);
+    ctx.fillText(hi, M + colHora - 34, y + altLinha / 2);
+    ctx.fillStyle = '#9ca3af'; ctx.font = fonte(400, 12);
+    ctx.fillText(k, M + colHora - 10, y + altLinha / 2);
+    ctx.strokeStyle = (k === 'T1' || k === 'N1') ? '#9ca3af' : '#e5e7eb';
+    ctx.lineWidth = (k === 'T1' || k === 'N1') ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(M + colHora, y); ctx.lineTo(L - M, y); ctx.stroke();
+  });
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  const yFim = topoTabela + altTabela;
+  ctx.beginPath(); ctx.moveTo(M + colHora, yFim); ctx.lineTo(L - M, yFim); ctx.stroke();
+  for (let i = 0; i <= dias.length; i++) {
+    const x = M + colHora + colDia * i;
+    ctx.beginPath(); ctx.moveTo(x, topoTabela + altLinha); ctx.lineTo(x, yFim); ctx.stroke();
+  }
+
+  // Blocos: aulas seguidas da mesma disciplina viram um bloco só; choques dividem a coluna.
+  const ocup = {};
+  for (const c of cods) for (const a of estado.escolhidas[c].aulas) (ocup[a] ||= []).push(c);
+  const retangulo = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  for (const c of cods) {
+    const meus = new Set(estado.escolhidas[c].aulas);
+    dias.forEach((d, i) => {
+      let r = 0;
+      while (r < linhas.length) {
+        if (!meus.has(d + linhas[r][0])) { r++; continue; }
+        let r2 = r;
+        while (r2 + 1 < linhas.length && meus.has(d + linhas[r2 + 1][0])) r2++;
+        const vizinhos = Math.max(...linhas.slice(r, r2 + 1).map(([k]) => ocup[d + k].length));
+        const pos = ocup[d + linhas[r][0]].indexOf(c);
+        const w = (colDia - 6) / vizinhos;
+        const x = M + colHora + colDia * i + 3 + w * pos, y = topoTabela + altLinha * (r + 1) + 3;
+        const h = altLinha * (r2 - r + 1) - 6;
+        ctx.fillStyle = corDe(c); retangulo(x, y, w - (vizinhos > 1 ? 2 : 0), h, 6);
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+        ctx.font = fonte(700, vizinhos > 1 ? 12 : 15);
+        const t = estado.escolhidas[c];
+        const meio = x + (w - (vizinhos > 1 ? 2 : 0)) / 2;
+        if (h > 44 && vizinhos === 1) {
+          ctx.fillText(c, meio, y + h / 2 - 9);
+          ctx.font = fonte(400, 13); ctx.fillText(`Turma ${t.turma}`, meio, y + h / 2 + 10);
+        } else ctx.fillText(c, meio, y + h / 2);
+        r = r2 + 1;
+      }
+    });
+  }
+
+  // Legenda
+  ctx.textAlign = 'left';
+  let y = yFim + 36;
+  for (const x of legenda) {
+    ctx.fillStyle = x.cor; retangulo(M, y + 2, 16, 16, 4);
+    ctx.fillStyle = '#111827'; ctx.font = fonte(600, 17);
+    for (const l of x.l1) { ctx.fillText(l, M + 28, y + 10); y += 22; }
+    ctx.fillStyle = '#4b5563'; ctx.font = fonte(400, 15);
+    for (const l of x.l2) { ctx.fillText(l, M + 28, y + 9); y += 20; }
+    y += 12;
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = fonte(400, 13);
+  ctx.fillText('Grade Horária UnB · dados públicos do SIGAA. Confira no SIGAA antes de se matricular.', M, H - 26);
+
+  const nomeArq = (g ? g.nome : 'minha-grade').normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'grade';
+  cv.toBlob((blob) => {
+    if (!blob) { avisar('Não foi possível gerar a imagem.', true); return; }
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: `${nomeArq}.png` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    avisar('Imagem gerada. Confira seus downloads.');
+  }, 'image/png');
 }
 
 function configurarBusca() {

@@ -58,7 +58,26 @@
         <table id="grade" class="grade"></table>
       </div>
       <ul id="escolhidas" class="escolhidas"></ul>
-      <button id="limpar" class="botao-secundario" type="button" hidden>Limpar grade</button>
+
+      <section class="salvar-grade" aria-label="Salvar e exportar">
+        <p id="editando" class="editando"></p>
+        <div class="linha-salvar">
+          <input id="nome-grade" type="text" maxlength="60" placeholder="Dê um nome, ex.: Plano A" aria-label="Nome da grade">
+          <button id="salvar-grade" class="botao-principal botao-pequeno" type="button">Salvar</button>
+        </div>
+        <div class="acoes-grade">
+          <button id="salvar-nova" class="botao-secundario" type="button" hidden>Salvar como nova</button>
+          <button id="exportar-png" class="botao-secundario" type="button">Baixar imagem (PNG)</button>
+          <button id="nova-grade" class="botao-secundario" type="button">Começar outra</button>
+          <button id="limpar" class="botao-secundario" type="button" hidden>Tirar todas as turmas</button>
+        </div>
+        <p id="aviso-grade" class="aviso-grade" role="status"></p>
+      </section>
+
+      <details id="minhas-grades" class="minhas-grades">
+        <summary>Minhas grades salvas <span id="qtd-grades"></span></summary>
+        <ul id="lista-grades" class="lista-grades"></ul>
+      </details>
     </aside>
   </main>
 
