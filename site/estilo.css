@@ -366,3 +366,9 @@ button.botao-conta { padding: 6px 14px; }
 .slot-google.carregando iframe { opacity: 0; }
 .slot-google.carregando::before { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 260px; max-width: 100%; height: 40px; border-radius: 999px; background: rgba(255, 255, 255, .92); }
 .menu-conta-painel .slot-google.carregando::before { left: 50%; transform: translate(-50%, -50%); border: 1px solid var(--borda); }
+/* O Google também põe na página um botão "rascunho" (SVG + texto) estilizado por um
+   <style> inline que a CSP bloqueia. O botão de verdade é o iframe: o resto fica oculto. */
+.slot-google > div > :not(iframe) { display: none !important; }
+.slot-google svg { display: none !important; }
+.slot-google { overflow: hidden; font-size: 0; color: transparent; }
+.slot-google > .botao-google { font-size: 1rem; color: #fff; }
