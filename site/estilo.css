@@ -361,3 +361,8 @@ button.botao-conta { padding: 6px 14px; }
 #acoes-hero .botao-fantasma.botao-grande { height: 40px; padding: 0 22px; border-radius: 999px; font-size: .95rem; display: inline-flex; align-items: center; }
 .slot-google-hero { min-height: 40px; color-scheme: light; }
 .slot-google { color-scheme: light; }
+.slot-google iframe { transition: opacity .15s; }
+.slot-google.carregando { position: relative; }
+.slot-google.carregando iframe { opacity: 0; }
+.slot-google.carregando::before { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 260px; max-width: 100%; height: 40px; border-radius: 999px; background: rgba(255, 255, 255, .92); }
+.menu-conta-painel .slot-google.carregando::before { left: 50%; transform: translate(-50%, -50%); border: 1px solid var(--borda); }

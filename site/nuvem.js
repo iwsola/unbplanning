@@ -271,10 +271,11 @@ const Nuvem = (() => {
   // Desenha o botão oficial do Google em `caixa`. Se o script do Google não
   // carregar (bloqueador, rede), cai no login por redirecionamento.
   async function botaoGoogle(caixa, { largura = 260, destino, tema = 'outline' } = {}) {
-    const reserva = () => caixa.replaceChildren(el('button', {
+    const reserva = () => caixa.classList.remove('carregando') || caixa.replaceChildren(el('button', {
       type: 'button', class: 'botao-principal botao-google', disabled: !cliente, onclick: () => entrar(destino),
     }, el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'));
     if (!cliente || !googleClientId) { reserva(); return; }
+    caixa.classList.add('carregando'); // contorno no lugar enquanto o Google carrega
     try {
       await prepararGoogle();
       if (!caixa.isConnected) return; // a página redesenhou enquanto o Google carregava
@@ -283,6 +284,15 @@ const Nuvem = (() => {
         type: 'standard', theme: tema, size: 'large', text: 'signin_with',
         shape: 'pill', logo_alignment: 'left', locale: 'pt-BR', width: largura,
       });
+      // O iframe do Google desenha um "G" enorme antes de carregar o próprio CSS:
+      // fica invisível (com um contorno no lugar) até terminar de carregar.
+      const iframe = caixa.querySelector('iframe');
+      if (!iframe) caixa.classList.remove('carregando');
+      else {
+        const mostrar = () => setTimeout(() => caixa.classList.remove('carregando'), 120);
+        iframe.addEventListener('load', mostrar, { once: true });
+        setTimeout(mostrar, 5000);
+      }
     } catch (e) {
       console.warn('[nuvem]', e);
       if (caixa.isConnected) reserva();
