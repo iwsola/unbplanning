@@ -2,18 +2,24 @@
 
 <img src="site/img/unb.png" alt="UnB" height="72">
 
-# Grade Horária UnB
+# UnB Planning
+
+### Grade Horária UnB
 
 **Monte a grade do semestre na UnB sem planilha e sem choque de horário.**
 
 Escolha o curso e o currículo, veja as obrigatórias sugeridas para o seu semestre,<br>
-compare as turmas ofertadas e salve quantos planos quiser.
+compare as turmas ofertadas e salve quantos planos quiser.<br>
+Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
+
+**🔗 [unbplanning.vercel.app](https://unbplanning.vercel.app)**
 
 ![HTML](https://img.shields.io/badge/HTML-puro-E34F26?logo=html5&logoColor=white)
 ![CSS](https://img.shields.io/badge/CSS-variáveis-1572B6?logo=css3&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-sem%20framework-F7DF1E?logo=javascript&logoColor=black)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-banco-003B57?logo=sqlite&logoColor=white)
+![Supabase](https://img.shields.io/badge/login-Supabase-3FCF8E?logo=supabase&logoColor=white)
 ![Vercel](https://img.shields.io/badge/deploy-Vercel-000000?logo=vercel&logoColor=white)
 
 </div>
@@ -45,7 +51,9 @@ compare as turmas ofertadas e salve quantos planos quiser.
 | **4. Choques de horário** | A grade semanal é montada ao lado, e os conflitos aparecem em vermelho tanto na grade quanto na turma. |
 | **5. Grades salvas** | Salve com nome ("Plano A"), reabra, duplique para testar outra combinação, edite e exclua. |
 | **6. Exportar PNG** | Gera uma imagem da grade com legenda (horário, local e docente), pronta para mandar no grupo. |
-| **7. Modo escuro** | Segue o sistema ou a sua escolha. |
+| **7. Copiar link** | Gera um link com a grade dentro. Quem abre vê a mesma grade e pode salvar uma cópia. |
+| **8. Login opcional** | Entre com o Google para sincronizar as grades entre aparelhos, ou use como convidado (tudo fica só no navegador). |
+| **9. Modo escuro** | Segue o sistema ou a sua escolha. |
 
 <table>
   <tr>
@@ -65,7 +73,8 @@ compare as turmas ofertadas e salve quantos planos quiser.
 | **Front-end** | HTML, CSS e JavaScript puros, sem framework e sem build | O site é só leitura de JSON e manipulação de DOM. Sem dependências, ele carrega rápido e roda em qualquer hospedagem estática. |
 | **Estilo** | CSS com variáveis (`:root` e `[data-tema="escuro"]`) | Um único arquivo para os temas claro e escuro. |
 | **Exportar PNG** | Canvas 2D nativo | Desenha a grade direto no canvas, sem `html2canvas` nem outra biblioteca. |
-| **Persistência** | `localStorage` | As grades ficam no navegador do estudante: não precisa de conta nem de servidor. |
+| **Persistência** | `localStorage` + Supabase (Postgres) | Como convidado, as grades ficam só no navegador. Com login, sincronizam numa tabela protegida por RLS. |
+| **Login** | Botão oficial do Google (Google Identity Services) + Supabase Auth | O Google entrega um ID token assinado (com nonce) e o Supabase cria a sessão. A janela do Google mostra o endereço do site. |
 | **Coleta** | JavaScript rodando no navegador, em `coletor/coletor.js` | O firewall da UnB bloqueia acesso automatizado de servidores ao SIGAA. Por isso a coleta usa as mesmas páginas públicas que uma pessoa usaria. |
 | **Extração e ETL** | Python 3.10+, BeautifulSoup e `sqlite3` | Importa o JSON coletado, normaliza os horários do SIGAA, corrige acentos e gera os JSON do site. |
 | **Banco** | SQLite em `dados/grade.db` | É um arquivo só, versionado no repositório e fácil de consultar. |
@@ -100,7 +109,8 @@ flowchart LR
     end
 
     A1 & A2 & A3 --> C -->|JSON| I --> DB --> E --> J1 & J2 & J3 --> UI
-    UI -.->|grades salvas| LS[(localStorage)]
+    UI -.->|convidado| LS[(localStorage)]
+    UI -.->|login Google| SB[(Supabase<br/>tabela grades + RLS)]
 ```
 
 O site carrega `indice.json` (cursos e currículos), depois só o JSON do currículo escolhido, mais `turmas.json` uma única vez. Assim, mesmo com 617 currículos, cada visita baixa pouca coisa.
@@ -130,8 +140,8 @@ A tabela fica em `AULAS`, em `site/app.js`.
 Você precisa de **Git** e **Python 3.10+**. No Windows: `winget install --id Git.Git -e` e `winget install --id Python.Python.3.12 -e`.
 
 ```bash
-git clone https://github.com/iwsola/grade-horaria-unb.git
-cd grade-horaria-unb
+git clone https://github.com/iwsola/unbplanning.git
+cd unbplanning
 python -m http.server -d site 8000
 ```
 
@@ -169,33 +179,44 @@ Os ids dos cursos estão na tabela `curso`. Para incluir cursos novos, salve a l
 O `vercel.json` publica a pasta `site/` sem build, com cache para `dados/` (1 hora) e `img/` (7 dias).
 
 1. Em [vercel.com](https://vercel.com), entre com o GitHub e clique em **Add New → Project**.
-2. Importe `grade-horaria-unb`. Deixe o *Framework Preset* em **Other** e clique em **Deploy**.
+2. Importe `unbplanning`. Deixe o *Framework Preset* em **Other** e clique em **Deploy**.
 3. A partir daí, cada merge no `main` publica em produção, e cada PR ganha um link de prévia.
+4. Em **Settings → Domains**, o domínio de produção é `unbplanning.vercel.app`.
+
+> O login com o Google só funciona nos endereços cadastrados em **Origens JavaScript autorizadas** do cliente OAuth: `https://unbplanning.vercel.app` e a prévia da branch `claude/link-compartilhar`. Prévias de outras branches mostram o botão reserva (login por redirecionamento).
 
 ## Link de compartilhamento, login e segurança
 
 **Link de compartilhamento.** "Copiar link" coloca a grade inteira no fragmento da URL (`grade.html#g=...`, JSON em base64url). O fragmento nunca chega a nenhum servidor. Quem abre vê a grade e pode salvar uma cópia; a URL é limpa logo depois de lida. Todo dado vindo de link, nuvem ou `localStorage` passa por `validarGrade()` (`site/comum.js`): tipos, formatos de código/turma e tamanhos são conferidos e o resto é descartado. Nada é inserido como HTML.
 
-**Login (opcional).** Com o Supabase configurado, a tela inicial oferece **Entrar com Google** ou **Usar como convidado**. Convidado continua 100% local. Com login, as grades salvas sincronizam entre aparelhos (`site/nuvem.js`). Sem configuração (`site/config.js` vazio), o site funciona só no modo local, como antes.
+**Login (opcional).** A tela inicial oferece o botão **Fazer login com o Google** ou **Usar como convidado**. Convidado continua 100% local. Com login, as grades salvas sincronizam entre aparelhos (`site/nuvem.js`). Sem configuração (`site/config.js` vazio), o site funciona só no modo local.
+
+O botão é o oficial do Google (Google Identity Services): o login acontece numa janela do Google que mostra `unbplanning.vercel.app`, e o site troca o ID token por uma sessão com `signInWithIdToken`. Se o script do Google não carregar (bloqueador, rede), aparece um botão reserva que usa o fluxo OAuth por redirecionamento do Supabase (PKCE).
 
 Padrões de segurança adotados:
 
-- OAuth com **PKCE** (`flowType: 'pkce'`), sem token na URL; `prompt=select_account` para computador compartilhado.
+- **ID token com nonce**: a cada login o site gera um nonce aleatório, o Google assina o hash dele dentro do token e o Supabase confere. Um token roubado não pode ser reaproveitado.
+- Reserva por redirecionamento com **PKCE** (`flowType: 'pkce'`), sem token na URL; `prompt=select_account` para computador compartilhado.
 - No navegador vai só a **chave anon/publishable**. A `service_role` nunca entra no repositório nem no site.
 - Tabela `public.grades` com **RLS ligada e forçada**: cada usuário só lê/escreve as próprias linhas (`(select auth.uid()) = user_id`); o papel `anon` não tem acesso. Limites no banco: formato do id, tamanho do nome e do JSON, 100 grades por usuário. Ver `supabase/migrations/`.
 - `apagar_minha_conta()` (security definer, `search_path` vazio, sem parâmetros) permite ao usuário apagar conta e dados (LGPD).
 - Ao **sair**, as grades da conta são removidas deste navegador.
 - Biblioteca `supabase-js` 2.120.1 **servida do próprio site** (`site/vendor/`, integridade conferida com o pacote do npm), sem CDN de terceiros.
-- Cabeçalhos no `vercel.json`: **CSP** estrita (`script-src 'self'`, `style-src 'self'`, sem `unsafe-inline`, `frame-ancestors 'none'`, `connect-src` só para o Supabase), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`. Nenhum script ou estilo inline nas páginas.
+- Cabeçalhos no `vercel.json`: **CSP** estrita, com `script-src` só o próprio site e o script do Google, sem `unsafe-inline` em scripts, `frame-ancestors 'none'` e `connect-src` só para o projeto Supabase e o Google. Também HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e `X-Frame-Options`. Nenhum script inline nas páginas.
+- Os dois `<style>` que o script do Google injeta são liberados **por hash** (um para Chromium, outro para Firefox). Se o Google mudar o CSS dele, o botão perde o estilo e o console mostra o hash novo, que deve ser trocado no `vercel.json`.
+- Páginas de [privacidade](site/privacidade.html) e [termos](site/termos.html), exigidas pelo Google e pela LGPD.
 
 ### Configurando o Supabase
 
-1. Crie um projeto em [supabase.com](https://supabase.com) (região São Paulo).
+1. Crie um projeto em [supabase.com](https://supabase.com).
 2. No **SQL Editor**, rode `supabase/migrations/20261217000000_grades.sql`.
-3. No Google Cloud Console, crie um **ID do cliente OAuth** (Aplicativo da Web) com a URI de redirecionamento `https://<projeto>.supabase.co/auth/v1/callback`.
+3. No Google Cloud Console (Google Auth Platform):
+   - **Branding**: nome do app, e-mail de suporte, links de privacidade e termos. Não envie logo (exigiria verificação).
+   - **Clientes**: crie um **ID do cliente OAuth** (Aplicativo da Web). Origens JavaScript: `https://unbplanning.vercel.app` (e a prévia, se quiser testar). URI de redirecionamento: `https://<projeto>.supabase.co/auth/v1/callback`.
+   - **Público**: clique em **Publicar app**.
 4. Em **Authentication → Sign In / Providers**: ative o Google com o Client ID e o secret; desative e-mail/senha e os demais provedores.
 5. Em **Authentication → URL Configuration**: *Site URL* = URL de produção; *Redirect URLs* = `https://unbplanning.vercel.app/**` (e `http://localhost:8000/curso.html`, `http://localhost:8000/grade.html` para testar local).
-6. Copie a *Project URL* e a chave **anon/publishable** para `site/config.js`, e troque `https://*.supabase.co` pelo endereço exato do projeto no `connect-src` do `vercel.json`.
+6. Copie a *Project URL*, a chave **anon/publishable** e o **ID do cliente** do Google para `site/config.js`, e coloque o endereço exato do projeto no `connect-src` do `vercel.json`.
 
 ## Fluxo de desenvolvimento
 
@@ -207,13 +228,18 @@ Padrões de segurança adotados:
 ## Estrutura do repositório
 
 ```
-grade-horaria-unb/
+unbplanning/
 ├── site/                  # o site publicado (estático)
 │   ├── index.html         # página inicial
 │   ├── curso.html/.js     # passo 1: curso, currículo e semestre
 │   ├── grade.html, app.js # passo 2: disciplinas, turmas, grade, salvar e PNG
-│   ├── comum.js           # utilitários, tema, grades salvas
-│   ├── inicio.js          # slideshow e números da página inicial
+│   ├── comum.js           # utilitários, tema, grades salvas, link de compartilhamento
+│   ├── nuvem.js           # login com Google e sincronização (Supabase)
+│   ├── config.js          # URL e chaves públicas do Supabase e do Google
+│   ├── tema.js            # aplica o tema antes de desenhar (sem script inline)
+│   ├── inicio.js          # slideshow, números e botões de login da página inicial
+│   ├── privacidade.html, termos.html
+│   ├── vendor/            # supabase-js servido do próprio site
 │   ├── estilo.css         # temas claro e escuro
 │   ├── img/               # logo e fotos do campus (CC BY 2.0)
 │   └── dados/             # JSON gerados pelo extrator
@@ -225,6 +251,7 @@ grade-horaria-unb/
 │   ├── horario.py         # converte os códigos de horário do SIGAA
 │   ├── cursos.py, db.py   # lista de cursos e conexão/migração
 │   └── schema.sql
+├── supabase/migrations/   # tabela grades, RLS e apagar_minha_conta()
 ├── dados/grade.db         # banco SQLite
 ├── tests/                 # pytest
 ├── docs/img/              # imagens deste README
@@ -249,7 +276,9 @@ SQLite, com o esquema em `extrator/schema.sql`:
 - [x] Cursos, currículos (617, ativos e antigos) e turmas de 2027.1
 - [x] Sugestão de obrigatórias, turmas, choques de horário
 - [x] Grades salvas, exportação em PNG e modo escuro
-- [x] Deploy estático na Vercel
+- [x] Deploy estático na Vercel (unbplanning.vercel.app)
+- [x] Link de compartilhamento
+- [x] Login com Google e sincronização entre aparelhos (opcional)
 - [ ] Coletar os pré-requisitos (o coletor já está pronto)
 - [ ] Marcar as disciplinas já cursadas e sugerir com base nos pré-requisitos
 - [ ] Conferir a tabela de horários com o calendário oficial
