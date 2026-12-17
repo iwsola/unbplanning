@@ -356,3 +356,8 @@ button.botao-conta { padding: 6px 14px; }
 .slot-google-hero { min-width: 260px; }
 .menu-conta-painel .slot-google { justify-content: center; }
 .botao-entrar { padding: 6px 14px; }
+/* Topo da página inicial: botão do Google (iframe, 40px) e convidado com a mesma altura e forma */
+#acoes-hero { gap: 12px; }
+#acoes-hero .botao-fantasma.botao-grande { height: 40px; padding: 0 22px; border-radius: 999px; font-size: .95rem; display: inline-flex; align-items: center; }
+.slot-google-hero { min-height: 40px; color-scheme: light; }
+.slot-google { color-scheme: light; }

@@ -270,7 +270,7 @@ const Nuvem = (() => {
 
   // Desenha o botão oficial do Google em `caixa`. Se o script do Google não
   // carregar (bloqueador, rede), cai no login por redirecionamento.
-  async function botaoGoogle(caixa, { largura = 260, destino } = {}) {
+  async function botaoGoogle(caixa, { largura = 260, destino, tema = 'outline' } = {}) {
     const reserva = () => caixa.replaceChildren(el('button', {
       type: 'button', class: 'botao-principal botao-google', disabled: !cliente, onclick: () => entrar(destino),
     }, el('span', { class: 'g-logo', 'aria-hidden': 'true' }, 'G'), 'Entrar com Google'));
@@ -280,7 +280,7 @@ const Nuvem = (() => {
       if (!caixa.isConnected) return; // a página redesenhou enquanto o Google carregava
       caixa.replaceChildren();
       window.google.accounts.id.renderButton(caixa, {
-        type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with',
+        type: 'standard', theme: tema, size: 'large', text: 'signin_with',
         shape: 'pill', logo_alignment: 'left', locale: 'pt-BR', width: largura,
       });
     } catch (e) {
