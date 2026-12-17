@@ -126,7 +126,7 @@ A tabela fica em `AULAS`, em `site/app.js`.
 
 ## Rodando localmente
 
-Você precisa de **Git** e **Python 3.10+**. No Windows: `winget install Git.Git Python.Python.3.12`.
+Você precisa de **Git** e **Python 3.10+**. No Windows: `winget install --id Git.Git -e` e `winget install --id Python.Python.3.12 -e`.
 
 ```bash
 git clone https://github.com/iwsola/grade-horaria-unb.git
