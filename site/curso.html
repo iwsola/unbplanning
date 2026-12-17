@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="estilo.css">
   <script>
     (function () {
-      var t = localStorage.getItem('grade-unb-tema');
+      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
       if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
       document.documentElement.dataset.tema = t;
     })();

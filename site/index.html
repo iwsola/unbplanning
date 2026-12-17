@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grade Horária UnB · Monte sua grade do semestre</title>
   <meta name="description" content="Monte sua grade horária da UnB: obrigatórias do seu semestre, pré-requisitos e turmas sem choque de horário.">
+  <meta name="claude:search" content="Site para estudantes de graduação da UnB montarem a grade horária do semestre. A página inicial mostra fotos do campus Darcy Ribeiro e um botão para começar; depois o estudante escolhe curso, currículo e semestre e monta a grade com as turmas ofertadas, vendo pré-requisitos e choques de horário.">
   <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
   <script>
     (function () {
-      var t = localStorage.getItem('grade-unb-tema');
+      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
       if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
       document.documentElement.dataset.tema = t;
     })();

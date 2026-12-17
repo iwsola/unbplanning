@@ -21,7 +21,7 @@ const CHAVE = 'grade-unb';
 function carregarSalvo() {
   try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; }
 }
-function gravarSalvo(obj) { localStorage.setItem(CHAVE, JSON.stringify(obj)); }
+function gravarSalvo(obj) { try { localStorage.setItem(CHAVE, JSON.stringify(obj)); } catch { /* navegação privada */ } }
 
 async function carregarIndice() {
   return (await fetch('dados/indice.json')).json();
@@ -42,12 +42,12 @@ function configurarTema() {
   botao.addEventListener('click', () => {
     const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
     document.documentElement.dataset.tema = novo;
-    localStorage.setItem('grade-unb-tema', novo);
+    try { localStorage.setItem('grade-unb-tema', novo); } catch { /* sem armazenamento */ }
     rotulo();
   });
   // Sem escolha salva, acompanha o sistema.
   sistema.addEventListener('change', (ev) => {
-    if (localStorage.getItem('grade-unb-tema')) return;
+    try { if (localStorage.getItem('grade-unb-tema')) return; } catch { /* segue o sistema */ }
     document.documentElement.dataset.tema = ev.matches ? 'escuro' : 'claro';
     rotulo();
   });
