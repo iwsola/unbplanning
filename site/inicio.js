@@ -2,19 +2,23 @@
 // Página inicial: fotos do campus em sequência e números do semestre.
 
 async function fotosDoCampus() {
-  // img/campus/fotos.json: [{ "arquivo": "ceubinho.jpg", "credito": "Foto: Fulano, CC BY-SA 4.0" }, ...]
+  // img/campus/fotos.json: [{ "url" ou "arquivo", "credito", "fonte" }, ...]
+  // "url" aponta para o Wikimedia Commons; "arquivo" é uma foto em img/campus/.
   let fotos = [];
   try { fotos = await (await fetch('img/campus/fotos.json')).json(); } catch { return; }
   if (!fotos.length) return;
   const caixa = $('fotos');
   const camadas = fotos.map((f, i) => {
     const d = el('div', { class: `hero-foto${i === 0 ? ' visivel' : ''}` });
-    d.style.backgroundImage = `url("img/campus/${f.arquivo}")`;
+    d.style.backgroundImage = `url("${f.url || `img/campus/${f.arquivo}`}")`;
     caixa.append(d);
     return d;
   });
   let atual = 0;
-  const credito = () => { $('credito').textContent = fotos[atual].credito || ''; };
+  const credito = () => {
+    const f = fotos[atual];
+    $('credito').replaceChildren(f.fonte ? el('a', { href: f.fonte, target: '_blank', rel: 'noopener' }, f.credito) : (f.credito || ''));
+  };
   credito();
   if (fotos.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   setInterval(() => {

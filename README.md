@@ -45,7 +45,10 @@ e importe o JSON: o importador atualiza sem duplicar. Os ids dos cursos estão n
 
 ## Site
 
-Site estático em `site/` (HTML, CSS e JavaScript puros, sem build). O estudante escolhe curso,
+Site estático em `site/` (HTML, CSS e JavaScript puros, sem build), em três telas:
+`index.html` (página inicial), `curso.html` (escolha de curso, currículo e semestre) e
+`grade.html` (montagem da grade). As fotos do campus da página inicial vêm do Wikimedia Commons
+(CC BY 2.0, crédito na própria página); a lista fica em `site/img/campus/fotos.json`. O estudante escolhe curso,
 currículo e o semestre que vai cursar; o site sugere as obrigatórias daquele semestre, mostra os
 pré-requisitos de cada uma e as turmas com horário, docente, local e vagas. Ao escolher turmas, a
 grade semanal é montada ao lado e os choques de horário aparecem em vermelho. A escolha fica salva
