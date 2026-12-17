@@ -13,7 +13,17 @@ def conectar(caminho: str | pathlib.Path) -> sqlite3.Connection:
     con = sqlite3.connect(caminho)
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA.read_text(encoding="utf-8"))
+    _migrar(con)
     return con
+
+
+def _migrar(con: sqlite3.Connection) -> None:
+    """Acrescenta colunas novas em bancos criados por versões anteriores."""
+    existentes = {r[1] for r in con.execute("PRAGMA table_info(componente)")}
+    for col in ("pre_requisitos", "co_requisitos", "equivalencias", "requisitos_coletados_em"):
+        if col not in existentes:
+            con.execute(f"ALTER TABLE componente ADD COLUMN {col} TEXT")
+    con.commit()
 
 
 def gravar_cursos(con: sqlite3.Connection, cursos: list[Curso]) -> None:

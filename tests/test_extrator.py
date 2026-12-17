@@ -59,3 +59,40 @@ def test_json_embrulhado_e_script(tmp_path):
     gravar_cursos(con, parse_cursos(ler_html(FIX / "cursos_graduacao.htm")))
     assert importar_json(con, arq)["turmas"] == 2
     assert con.execute("SELECT count(*) FROM turma WHERE componente_codigo = 'CIC0002'").fetchone()[0] == 1
+
+
+def _banco_amostra(tmp_path):
+    from extrator.coleta import importar_json
+    con = conectar(tmp_path / "t.db")
+    gravar_cursos(con, parse_cursos(ler_html(FIX / "cursos_graduacao.htm")))
+    importar_json(con, FIX / "coleta_amostra.json")
+    return con
+
+
+def test_importar_requisitos_e_exportar_site(tmp_path):
+    import json
+    from extrator.coleta import importar_json
+    from extrator.site import codigos_para_requisitos, exportar_site
+    con = _banco_amostra(tmp_path)
+    assert "CIC0002" in codigos_para_requisitos(con)
+    req = {"coletado_em": "2026-12-17T00:00:00Z", "requisitos": [
+        {"codigo": "CIC0002", "nome": "FUNDAMENTOS TEÓRICOS DA COMPUTAÇÃO",
+         "pre_requisitos": "( ( CIC0004 E MAT0025 ) OU ( CIC0007 ) )", "co_requisitos": None,
+         "equivalencias": None},
+        {"codigo": "CIC0004", "nome": "ALGORITMOS", "pre_requisitos": None},
+        {"codigo": "XXX0000", "nao_encontrado": True},
+    ]}
+    arq = tmp_path / "r.json"
+    arq.write_text(json.dumps(req), encoding="utf-8")
+    assert importar_json(con, arq)["requisitos"] == 2
+    assert "CIC0002" not in codigos_para_requisitos(con)
+
+    cont = exportar_site(con, tmp_path / "site")
+    assert cont["curriculos"] == 1
+    indice = json.loads((tmp_path / "site" / "indice.json").read_text(encoding="utf-8"))
+    cur = indice["cursos"][0]["curriculos"][0]
+    dados = json.loads((tmp_path / "site" / "curriculo" / f"{cur['id']}.json").read_text(encoding="utf-8"))
+    comp = {c["codigo"]: c for c in dados["componentes"]}
+    assert comp["CIC0002"]["pre"].startswith("( ( CIC0004") and comp["CIC0002"]["requisitos_ok"]
+    assert comp["CIC0004"]["requisitos_ok"] and comp["CIC0004"]["pre"] is None
+    assert all(t["aulas"] for c in dados["componentes"] for t in c["turmas"])

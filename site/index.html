@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grade Horária UnB</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Grade Horária <span>UnB</span></h1>
+    <p id="periodo" class="periodo"></p>
+  </header>
+
+  <section class="filtros" aria-label="Escolha do curso">
+    <label>Curso
+      <select id="curso"><option value="">Carregando…</option></select>
+    </label>
+    <label>Currículo
+      <select id="curriculo" disabled></select>
+    </label>
+    <label>Semestre que você vai cursar
+      <select id="semestre" disabled></select>
+    </label>
+    <label class="check">
+      <input type="checkbox" id="atrasadas"> Mostrar também obrigatórias de semestres anteriores
+    </label>
+  </section>
+
+  <main class="layout">
+    <section class="coluna-disciplinas" aria-label="Disciplinas sugeridas">
+      <div class="cabecalho-lista">
+        <h2 id="titulo-lista">Escolha o seu curso</h2>
+        <div class="busca">
+          <input id="busca" type="search" placeholder="Adicionar outra disciplina do currículo (nome ou código)" disabled autocomplete="off">
+          <ul id="sugestoes" class="sugestoes" hidden></ul>
+        </div>
+      </div>
+      <div id="lista" class="lista"></div>
+    </section>
+
+    <aside class="coluna-grade" aria-label="Sua grade">
+      <div class="grade-topo">
+        <h2>Sua grade</h2>
+        <div id="resumo" class="resumo"></div>
+      </div>
+      <div class="grade-rolagem">
+        <table id="grade" class="grade"></table>
+      </div>
+      <ul id="escolhidas" class="escolhidas"></ul>
+      <button id="limpar" class="botao-secundario" type="button" hidden>Limpar grade</button>
+    </aside>
+  </main>
+
+  <footer class="rodape">
+    Dados públicos do SIGAA/UnB. Confira sempre no SIGAA antes de se matricular.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

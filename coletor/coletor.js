@@ -12,6 +12,10 @@
 //     ano: 2026, periodo: 2,
 //   });                             // baixa sigaa-2026-2.json
 //
+// Pré-requisitos (abra /sigaa/public/componentes/busca_componentes.jsf):
+//   await SIGAA.coletarRequisitos(['CIC0004', 'MAT0025']);   // baixa sigaa-requisitos.json
+// A lista de códigos sai de: python -m extrator --listar-codigos
+//
 // Para acrescentar cursos depois, rode de novo só com os cursos novos
 // (deptos: []) e importe o JSON: o importador atualiza sem duplicar.
 
@@ -190,6 +194,67 @@ window.SIGAA = (() => {
     return saida;
   }
 
+  // ---------- Pré-requisitos (Consulta de Componentes Curriculares) ----------
+  // Página: /sigaa/public/componentes/busca_componentes.jsf. Busca por código e
+  // abre "Detalhes do Componente Curricular", que traz as expressões de
+  // Pré-Requisitos, Co-Requisitos e Equivalências, ex.: "( CIC0004 E MAT0025 ) OU ( CIC0007 )".
+  function lerDetalheComponente(doc) {
+    const campo = (rot) => {
+      const th = [...doc.querySelectorAll('th')].find((e) => limpa(e.textContent) === rot);
+      const v = th ? limpa(th.nextElementSibling?.textContent) : '';
+      return v && v !== '-' ? v : null;
+    };
+    return {
+      codigo: campo('Código:'), nome: campo('Nome:'),
+      pre_requisitos: campo('Pré-Requisitos:'), co_requisitos: campo('Co-Requisitos:'),
+      equivalencias: campo('Equivalências:'),
+    };
+  }
+
+  async function buscarComponente(codigo, nivel = 'G') {
+    const busca = await pagina('/sigaa/public/componentes/busca_componentes.jsf');
+    const form = busca.getElementById('form');
+    if (!form) throw new Error('formulário de busca de componentes não encontrado');
+    const campoCodigo = form.querySelector('input[type=text]');
+    const extras = {
+      'form:nivel': nivel, 'form:checkCodigo': 'on', [campoCodigo.name]: codigo,
+      'form:btnBuscarComponentes': 'Buscar Componentes',
+    };
+    const fd = new FormData(form);
+    fd.delete('form:btnCancelarBuscarComponentes');
+    for (const [k, v] of Object.entries(extras)) fd.set(k, v);
+    const lista = await pagina(new URL(form.getAttribute('action'), location.origin), {
+      method: 'POST', body: new URLSearchParams(fd),
+    });
+    const linha = [...lista.querySelectorAll('table.listagem tr')]
+      .find((tr) => limpa(tr.cells?.[0]?.textContent) === codigo);
+    const a = linha?.querySelector('a[title*="Detalhes"]');
+    if (!a) return { codigo, nao_encontrado: true };
+    await dormir(PAUSA_MS);
+    const det = await postarForm(a.closest('form'), paramsDoLink(a));
+    return lerDetalheComponente(det);
+  }
+
+  async function coletarRequisitos(codigos, { arquivo = 'sigaa-requisitos.json' } = {}) {
+    progresso.erros = [];
+    Object.assign(progresso, { etapa: 'requisitos', feitos: 0, total: codigos.length });
+    const saida = [];
+    for (const c of codigos) {
+      try {
+        saida.push(await buscarComponente(c));
+      } catch (e) {
+        progresso.erros.push(`componente ${c}: ${e.message}`);
+        if (/bloqueio/.test(e.message)) break;
+      }
+      progresso.feitos++;
+      await dormir(PAUSA_MS);
+    }
+    const dados = { coletado_em: new Date().toISOString(), requisitos: saida, erros: progresso.erros };
+    progresso.etapa = 'pronto';
+    if (arquivo) baixar(dados, arquivo);
+    return dados;
+  }
+
   // O SIGAA carrega o Prototype.js, que define Array.prototype.toJSON e faz o
   // JSON.stringify transformar listas em texto. Desligamos isso só na hora de salvar.
   function paraJSON(obj) {
@@ -219,7 +284,7 @@ window.SIGAA = (() => {
   }
 
   return {
-    coletar, coletarTurmas, coletarCurriculos, coletarCurriculosDoCurso,
+    coletar, coletarTurmas, coletarRequisitos, buscarComponente, lerDetalheComponente, coletarCurriculos, coletarCurriculosDoCurso,
     lerTabelaTurmas, lerRelatorioCurriculo, deptosGraduacao, progresso, baixar,
   };
 })();

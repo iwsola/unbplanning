@@ -51,6 +51,8 @@ def _codigo_componente(bruto: str) -> str | None:
 def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[str, int]:
     dados = _desembrulhar(json.loads(pathlib.Path(caminho).read_text(encoding="utf-8")))
     cont = {"curriculos": 0, "componentes_curriculo": 0, "turmas": 0}
+    if "requisitos" in dados:
+        cont["requisitos"] = importar_requisitos(con, dados)
     with con:
         for c in dados.get("curriculos", []):
             if not c.get("curriculo_id"):
@@ -108,3 +110,21 @@ def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[
                 )
                 cont["turmas"] += 1
     return cont
+
+
+def importar_requisitos(con: sqlite3.Connection, dados: dict, coletado_em: str | None = None) -> int:
+    """Grava pré-requisitos, co-requisitos e equivalências (coletor: SIGAA.coletarRequisitos)."""
+    quando = coletado_em or dados.get("coletado_em") or ""
+    n = 0
+    with con:
+        for r in dados.get("requisitos", []):
+            if not r.get("codigo") or r.get("nao_encontrado"):
+                continue
+            _componente(con, r["codigo"], r.get("nome") or r["codigo"], None)
+            con.execute(
+                "UPDATE componente SET pre_requisitos = ?, co_requisitos = ?, equivalencias = ?, "
+                "requisitos_coletados_em = ? WHERE codigo = ?",
+                (r.get("pre_requisitos"), r.get("co_requisitos"), r.get("equivalencias"), quando, r["codigo"]),
+            )
+            n += 1
+    return n
