@@ -203,3 +203,29 @@ h2 { font-size: 1.1rem; margin: 0; }
 .numeros { text-align: center; color: var(--suave); margin: 32px 0 20px; }
 .centro { text-align: center; }
 .pagina-inicio .rodape { text-align: center; }
+
+/* ---------- Grades salvas e exportação ---------- */
+.botao-pequeno { padding: 8px 16px; border-radius: 8px; box-shadow: none; font-size: .9rem; }
+.salvar-grade { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borda); }
+.editando { margin: 0 0 8px; font-size: .85rem; color: var(--suave); }
+.editando b { color: var(--texto); }
+.editando .pendente-salvar { color: var(--alerta); font-style: normal; font-weight: 500; }
+.linha-salvar { display: flex; gap: 8px; }
+.linha-salvar input { flex: 1; min-width: 0; font: inherit; background: var(--campo); color: var(--texto); padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; }
+.acoes-grade { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.aviso-grade { margin: 8px 0 0; min-height: 1.2em; font-size: .85rem; color: var(--ok); }
+.aviso-grade.erro { color: var(--erro); }
+.minhas-grades { margin-top: 10px; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; }
+.minhas-grades summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.minhas-grades summary span { color: var(--suave); font-weight: 400; }
+.lista-grades { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lista-grades li { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--borda); border-radius: 8px; font-size: .85rem; }
+.lista-grades li.atual { border-color: var(--primaria); background: var(--foco); }
+.lista-grades .info { flex: 1; min-width: 0; }
+.lista-grades .info b { display: block; }
+.lista-grades .info small { color: var(--suave); }
+.lista-grades button { border: 1px solid var(--borda); background: var(--campo); color: var(--texto); border-radius: 6px; padding: 4px 8px; font-size: .8rem; }
+.lista-grades button.perigo { color: var(--erro); }
+.lista-grades button.confirmar { background: var(--erro); border-color: var(--erro); color: #fff; }
+.grades-salvas-inicio { margin-top: 28px; }
+.grades-salvas-inicio h3 { margin: 0 0 8px; font-size: 1rem; }

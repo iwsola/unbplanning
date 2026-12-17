@@ -68,6 +68,22 @@ function continuar() {
   location.href = 'grade.html';
 }
 
+function renderSalvas() {
+  const lista = listarGrades();
+  $('grades-salvas').hidden = !lista.length;
+  const ul = $('lista-salvas');
+  ul.innerHTML = '';
+  const cursos = Object.fromEntries(indice.cursos.map((c) => [c.id, c]));
+  for (const g of lista) {
+    const n = Object.keys(g.escolhidas || {}).length;
+    const detalhes = [cursos[g.curso] ? titulo(cursos[g.curso].nome) : null, `${g.semestre}º sem`,
+      `${n} disciplina${n === 1 ? '' : 's'}`, g.atualizadaEm ? `salva em ${dataCurta(g.atualizadaEm)}` : null]
+      .filter(Boolean).join(' · ');
+    ul.append(el('li', {}, el('div', { class: 'info' }, el('b', {}, g.nome), el('small', {}, detalhes)),
+      el('button', { type: 'button', onclick: () => abrirGrade(g) }, 'Abrir')));
+  }
+}
+
 async function iniciar() {
   try {
     indice = await carregarIndice();
@@ -81,6 +97,7 @@ async function iniciar() {
   $('semestre').addEventListener('change', (ev) => { escolha.semestre = Number(ev.target.value); });
   $('continuar').addEventListener('click', continuar);
 
+  renderSalvas();
   const s = carregarSalvo();
   if (s.curso && indice.cursos.some((c) => c.id === s.curso)) escolherCurso(s.curso, s);
   else renderCursos();

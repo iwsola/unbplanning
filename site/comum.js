@@ -23,6 +23,33 @@ function carregarSalvo() {
 }
 function gravarSalvo(obj) { try { localStorage.setItem(CHAVE, JSON.stringify(obj)); } catch { /* navegação privada */ } }
 
+// ---------- Grades salvas (com nome) ----------
+// Cada grade: {id, nome, curso, curriculo, semestre, atrasadas, extras, escolhidas: {codigo: turma}, periodo, criadaEm, atualizadaEm}
+const CHAVE_GRADES = 'grade-unb-salvas';
+let gradesEmMemoria = []; // usado quando o navegador não deixa gravar (ex.: aba privada)
+function listarGrades() {
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAVE_GRADES));
+    if (Array.isArray(l)) return l;
+  } catch { /* sem armazenamento */ }
+  return gradesEmMemoria;
+}
+function gravarGrades(lista) {
+  gradesEmMemoria = lista;
+  try { localStorage.setItem(CHAVE_GRADES, JSON.stringify(lista)); return true; } catch { return false; }
+}
+// Abre uma grade salva: vira a grade de trabalho e vai para a tela da grade.
+function abrirGrade(g) {
+  gravarSalvo({
+    curso: g.curso, curriculo: g.curriculo, semestre: g.semestre, atrasadas: g.atrasadas,
+    extras: g.extras || [], escolhidas: g.escolhidas || {}, aberta: g.id,
+  });
+  location.href = 'grade.html';
+}
+const dataCurta = (iso) => {
+  try { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch { return ''; }
+};
+
 async function carregarIndice() {
   return (await fetch('dados/indice.json')).json();
 }
