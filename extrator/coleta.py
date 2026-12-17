@@ -1,6 +1,7 @@
 """Importa o JSON gerado pelo coletor do navegador (coletor/coletor.js)."""
 from __future__ import annotations
 
+import gzip
 import json
 import pathlib
 import re
@@ -48,8 +49,36 @@ def _codigo_componente(bruto: str) -> str | None:
     return m.group(1) if m else None
 
 
+_TIPOS = {"o": "obrigatoria", "p": "optativa", "c": "complementar"}
+
+
+def _expandir_compacto(d: dict) -> dict:
+    """Formato compacto do coletor: {nomes: {codigo: [nome, ch]}, curs: [[curso, id, ativo, codigo,
+    matriz, vigor, ch_total, ch_opt, ["CIC0004o1", "MAT0025p", ...]], ...]}."""
+    curriculos = []
+    for curso, cid, ativo, codigo, matriz, vigor, ch_tot, ch_opt, comps in d["curs"]:
+        lista = []
+        for item in comps:
+            cod, tipo, nivel = item[:7], item[7], item[8:]
+            nome, ch = d["nomes"][cod]
+            lista.append({"codigo": cod, "nome": nome, "ch": ch, "tipo": _TIPOS.get(tipo, tipo),
+                          "nivel": int(nivel) if nivel else None})
+        curriculos.append({"curso_id": curso, "curriculo_id": cid, "ativo": bool(ativo), "codigo": codigo,
+                           "matriz": matriz, "vigor": vigor, "ch_total_minima": ch_tot,
+                           "ch_optativa_minima": ch_opt, "componentes": lista})
+    return {"curriculos": curriculos, "departamentos": []}
+
+
+def ler_json(caminho: str | pathlib.Path) -> dict:
+    bruto = pathlib.Path(caminho).read_bytes()
+    if bruto[:2] == b"\x1f\x8b":  # .json.gz
+        bruto = gzip.decompress(bruto)
+    dados = _desembrulhar(json.loads(bruto.decode("utf-8")))
+    return _expandir_compacto(dados) if "curs" in dados else dados
+
+
 def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[str, int]:
-    dados = _desembrulhar(json.loads(pathlib.Path(caminho).read_text(encoding="utf-8")))
+    dados = ler_json(caminho)
     cont = {"curriculos": 0, "componentes_curriculo": 0, "turmas": 0}
     if "requisitos" in dados:
         cont["requisitos"] = importar_requisitos(con, dados)
