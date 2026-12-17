@@ -8,13 +8,7 @@
   <meta name="claude:search" content="Site para estudantes de graduação da UnB montarem a grade horária do semestre. A página inicial mostra fotos do campus Darcy Ribeiro e um botão para começar; depois o estudante escolhe curso, currículo e semestre e monta a grade com as turmas ofertadas, vendo pré-requisitos e choques de horário.">
   <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
-  <script>
-    (function () {
-      var t = null; try { t = localStorage.getItem('grade-unb-tema'); } catch (e) {}
-      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
-      document.documentElement.dataset.tema = t;
-    })();
-  </script>
+  <script src="tema.js"></script>
 </head>
 <body class="pagina-inicio">
   <section class="hero">
@@ -23,14 +17,15 @@
 
     <header class="topo topo-hero">
       <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><span class="marca-nome">Grade Horária</span></a>
-      <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+      <div id="conta" class="conta" hidden></div>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
     </header>
 
     <div class="hero-conteudo">
       <p class="hero-selo" id="selo">Universidade de Brasília · Graduação</p>
       <h1 class="hero-titulo">Sua grade do semestre,<br>sem planilha e sem choque de horário.</h1>
       <p class="hero-texto">Escolha seu curso e o semestre que vai cursar. A gente sugere as obrigatórias, mostra os pré-requisitos e as turmas ofertadas, e você monta a grade em poucos cliques.</p>
-      <div class="hero-acoes">
+      <div class="hero-acoes" id="acoes-hero">
         <a class="botao-principal botao-grande" href="curso.html">Organizar minha grade</a>
         <a class="botao-fantasma" href="#como-funciona">Como funciona</a>
       </div>
@@ -69,9 +64,12 @@
   <footer class="rodape">
     <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
     <span>Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.</span>
+    <span><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></span>
   </footer>
 
   <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
   <script src="inicio.js"></script>
 </body>
 </html>

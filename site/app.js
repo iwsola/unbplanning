@@ -107,8 +107,16 @@ const carregarTurmas = () => (turmasCache ||= fetch('dados/turmas.json').then((r
 
 // ---------- Interface ----------
 async function iniciar() {
+  // Link compartilhado (#g=...): vira a grade de trabalho, ainda não salva.
+  let compartilhada = null;
+  if (location.hash.startsWith('#g=')) {
+    compartilhada = lerGradeDoLink();
+    history.replaceState(null, '', location.pathname); // tira a grade da barra de endereço
+    if (compartilhada) gravarSalvo({ ...compartilhada, aberta: null });
+    else { location.replace('grade.html?link=invalido'); return; }
+  }
   const s = carregarSalvo();
-  if (!s.curso || !s.curriculo) { location.replace('curso.html'); return; }
+  if (!s.curso || !s.curriculo) { location.replace(`curso.html${location.search.includes('link=invalido') ? '?link=invalido' : ''}`); return; }
   try {
     estado.indice = await carregarIndice();
   } catch (e) {
@@ -138,7 +146,14 @@ async function iniciar() {
   $('nova-grade').addEventListener('click', novaGrade);
   $('exportar-png').addEventListener('click', exportarPNG);
   configurarBusca();
+  $('compartilhar').addEventListener('click', compartilhar);
   await escolherCurriculo(cur.id, s);
+  if (compartilhada) {
+    $('nome-grade').value = compartilhada.nome;
+    avisar(`Você abriu ${compartilhada.nome ? `“${compartilhada.nome}”` : 'uma grade'} por um link. Salve para guardar uma cópia.`);
+  } else if (location.search.includes('link=invalido')) {
+    avisar('Esse link de grade está incompleto ou foi alterado.', true);
+  }
 }
 
 async function escolherCurriculo(id, salvo = null) {
@@ -478,7 +493,7 @@ function salvarGrade(comoNova) {
   const dados = { ...gradeAtual(), nome, periodo: ano ? `${ano}.${periodo}` : null, atualizadaEm: agora };
   if (atual) Object.assign(atual, dados);
   else {
-    const id = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const id = novoIdGrade();
     lista.unshift({ id, criadaEm: agora, ...dados });
     estado.aberta = id;
   }
@@ -532,6 +547,7 @@ function renderListaGrades() {
         setTimeout(() => { excluir.classList.remove('confirmar'); excluir.textContent = 'Excluir'; }, 4000);
         return;
       }
+      registrarExclusao(g.id);
       gravarGrades(listarGrades().filter((x) => x.id !== g.id));
       if (estado.aberta === g.id) { estado.aberta = null; salvar(); }
       renderSalvamento();
@@ -541,12 +557,35 @@ function renderListaGrades() {
       el('div', { class: 'info' }, el('b', {}, g.nome), el('small', {}, detalhes)),
       g.id === estado.aberta ? null : el('button', { type: 'button', onclick: () => abrirGrade(g) }, 'Abrir'),
       el('button', { type: 'button', title: 'Criar uma cópia para testar outra combinação', onclick: () => {
-        const copia = { ...structuredClone(g), id: `g${Date.now().toString(36)}`, nome: `${g.nome} (cópia)`,
+        const { nuvemEm, ...base } = structuredClone(g);
+        const copia = { ...base, id: novoIdGrade(), nome: `${g.nome} (cópia)`.slice(0, 60),
           criadaEm: new Date().toISOString(), atualizadaEm: new Date().toISOString() };
         const l = listarGrades(); l.splice(l.findIndex((x) => x.id === g.id) + 1, 0, copia);
         gravarGrades(l); renderListaGrades(); avisar(`Cópia “${copia.nome}” criada.`);
       } }, 'Duplicar'),
       excluir));
+  }
+}
+
+// ---------- Compartilhar por link ----------
+async function compartilhar() {
+  const cods = Object.keys(estado.escolhidas);
+  if (!cods.length) { avisar('Escolha pelo menos uma turma antes de compartilhar.', true); return; }
+  const g = gradeAberta();
+  const link = linkDaGrade({ ...gradeAtual(), nome: (g?.nome || $('nome-grade').value || 'Minha grade').trim(),
+    periodo: estado.indice.ano ? `${estado.indice.ano}.${estado.indice.periodo}` : null });
+  if (!link) { avisar('Não foi possível gerar o link.', true); return; }
+  // No celular, abre o menu de compartilhar do sistema; no PC, copia o link.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: 'Minha grade · Grade Horária UnB', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    avisar('Link copiado. Quem abrir vê esta grade e pode salvar uma cópia.');
+  } catch {
+    const campo = $('link-gerado');
+    campo.value = link; campo.hidden = false; campo.select();
+    avisar('Copie o link abaixo.');
   }
 }
 
@@ -715,5 +754,15 @@ function configurarBusca() {
   inp.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
   document.addEventListener('click', (ev) => { if (!ev.target.closest('.busca')) fechar(); });
 }
+
+// Link de grade colado na mesma aba: recarrega para abrir a grade nova.
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#g=')) location.reload(); });
+
+// Grades vindas da conta (login) ou removidas ao sair: atualiza a lista.
+document.addEventListener('grades-sincronizadas', () => {
+  if (!estado.dados) return; // ainda carregando: iniciar() desenha a lista depois
+  if (estado.aberta && !gradeAberta()) { estado.aberta = null; salvar(); }
+  else renderSalvamento();
+});
 
 iniciar();
