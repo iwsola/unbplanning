@@ -8,5 +8,5 @@
 // sem carregar nada do Supabase.
 window.GRADE_CONFIG = Object.freeze({
   supabaseUrl: 'https://eravexniqqcauldlsclv.supabase.co',
-  supabaseAnonKey: '',  // chave anon/publishable do projeto
+  supabaseAnonKey: 'sb_publishable_8I1oSF6L0kI1XpAXMfWiMg_C-g0tbjn', // publishable: pública por design
 });
