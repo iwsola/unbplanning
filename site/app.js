@@ -24,7 +24,7 @@ const el = (tag, attrs = {}, ...filhos) => {
   return e;
 };
 const titulo = (s) => (s || '').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
-  .replace(/\b(De|Da|Do|Das|Dos|E|Em|A|O|Para|À|Ao)\b/g, (m) => m.toLowerCase());
+  .replace(/(?<=\s)(De|Da|Do|Das|Dos|E|Em|A|O|Para|À|Ao|Às|Aos|No|Na|Nos|Nas)(?=\s)/g, (m) => m.toLowerCase());
 
 // ---------- Estado ----------
 const estado = {
