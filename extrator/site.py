@@ -59,8 +59,13 @@ def exportar_site(con: sqlite3.Connection, destino: str | pathlib.Path) -> dict[
     n_curr = 0
     for curso in cursos:
         for cur in curso["curriculos"]:
-            _exportar_curriculo(con, destino, cur["id"], ano, per, grafia)
+            _exportar_curriculo(con, destino, cur["id"], grafia)
             n_curr += 1
+
+    # Turmas do semestre num arquivo só (carregado uma vez pelo site), em vez de
+    # repetidas em cada currículo.
+    codigos = [r[0] for r in con.execute("SELECT DISTINCT componente_codigo FROM curriculo_componente")]
+    _escrever(destino / "turmas.json", _turmas(con, codigos, ano, per))
 
     _escrever(destino / "indice.json", {"ano": ano, "periodo": per, "cursos": cursos})
     return {"cursos": len(cursos), "curriculos": n_curr}
@@ -69,13 +74,14 @@ def exportar_site(con: sqlite3.Connection, destino: str | pathlib.Path) -> dict[
 def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, list[dict]]:
     if not codigos or ano is None:
         return {}
-    marc = ",".join("?" * len(codigos))
+    quero = set(codigos)
     saida: dict[str, list[dict]] = {}
     for t in con.execute(
-        f"SELECT * FROM turma WHERE componente_codigo IN ({marc}) AND ano = ? AND periodo = ? "
-        "ORDER BY componente_codigo, codigo_turma",
-        (*codigos, ano, per),
+        "SELECT * FROM turma WHERE ano = ? AND periodo = ? ORDER BY componente_codigo, codigo_turma",
+        (ano, per),
     ):
+        if t["componente_codigo"] not in quero:
+            continue
         aulas = [f"{d}{tn}{a}" for d, tn, a in con.execute(
             "SELECT dia, turno, aula FROM turma_horario WHERE turma_id = ? ORDER BY dia, turno, aula", (t["id"],))]
         saida.setdefault(t["componente_codigo"], []).append({
@@ -85,7 +91,7 @@ def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, 
     return saida
 
 
-def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int, ano, per, grafia: Grafia) -> None:
+def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int, grafia: Grafia) -> None:
     linhas = con.execute(
         "SELECT cc.tipo, cc.semestre, c.* FROM curriculo_componente cc "
         "JOIN componente c ON c.codigo = cc.componente_codigo WHERE cc.curriculo_id = ? "
@@ -93,7 +99,6 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
         (cid,),
     ).fetchall()
     codigos = [r["codigo"] for r in linhas]
-    turmas = _turmas(con, codigos, ano, per)
     no_curriculo = set(codigos)
 
     componentes = []
@@ -105,7 +110,6 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
             "semestre": r["semestre"],
             "pre": r["pre_requisitos"], "co": r["co_requisitos"], "equiv": r["equivalencias"],
             "requisitos_ok": r["requisitos_coletados_em"] is not None,
-            "turmas": turmas.get(r["codigo"], []),
         })
 
     # Nomes de disciplinas citadas em requisitos que não estão no currículo.

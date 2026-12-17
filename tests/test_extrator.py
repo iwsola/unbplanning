@@ -95,7 +95,8 @@ def test_importar_requisitos_e_exportar_site(tmp_path):
     comp = {c["codigo"]: c for c in dados["componentes"]}
     assert comp["CIC0002"]["pre"].startswith("( ( CIC0004") and comp["CIC0002"]["requisitos_ok"]
     assert comp["CIC0004"]["requisitos_ok"] and comp["CIC0004"]["pre"] is None
-    assert all(t["aulas"] for c in dados["componentes"] for t in c["turmas"])
+    turmas = json.loads((tmp_path / "site" / "turmas.json").read_text(encoding="utf-8"))
+    assert turmas and all(t["aulas"] for lista in turmas.values() for t in lista)
 
 
 def test_grafia():

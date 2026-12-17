@@ -98,6 +98,10 @@ function chipRequisito(codigo) {
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
+// Turmas do semestre: um arquivo só para todos os currículos.
+let turmasCache = null;
+const carregarTurmas = () => (turmasCache ||= fetch('dados/turmas.json').then((r) => r.json()));
+
 // ---------- Interface ----------
 async function iniciar() {
   const s = carregarSalvo();
@@ -132,7 +136,12 @@ async function iniciar() {
 async function escolherCurriculo(id, salvo = null) {
   estado.curriculo = id;
   $('lista').innerHTML = '<p class="vazio">Carregando disciplinas…</p>';
-  estado.dados = await (await fetch(`dados/curriculo/${id}.json`)).json();
+  const [dados, turmas] = await Promise.all([
+    fetch(`dados/curriculo/${id}.json`).then((r) => r.json()),
+    carregarTurmas(),
+  ]);
+  for (const c of dados.componentes) c.turmas = turmas[c.codigo] || [];
+  estado.dados = dados;
   const curso = estado.indice.cursos.find((c) => c.id === estado.curso);
   const cur = curso.curriculos.find((r) => r.id === id);
   const n = cur.semestres || Math.max(0, ...estado.dados.componentes.map((c) => c.semestre || 0));
