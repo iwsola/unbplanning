@@ -229,3 +229,28 @@ h2 { font-size: 1.1rem; margin: 0; }
 .lista-grades button.confirmar { background: var(--erro); border-color: var(--erro); color: #fff; }
 .grades-salvas-inicio { margin-top: 28px; }
 .grades-salvas-inicio h3 { margin: 0 0 8px; font-size: 1rem; }
+
+/* ---------- Abas obrigatórias/optativas ---------- */
+.abas { display: inline-flex; gap: 4px; padding: 4px; background: var(--realce); border-radius: 10px; align-self: flex-start; }
+.aba { border: 0; background: none; color: var(--suave); padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: .9rem; }
+.aba[aria-selected="true"] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px var(--sombra); }
+.aba .qtd { font-weight: 400; color: var(--suave); }
+.filtro-opt { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.lista-optativas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.linha-opt { width: 100%; display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: center; text-align: left; background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
+.linha-opt:hover { background: var(--hover); border-color: var(--primaria); }
+.linha-opt.escolhida { border-left-color: var(--cor); background: color-mix(in srgb, var(--cor) 8%, var(--cartao)); }
+.linha-opt .cod { font-weight: 600; font-size: .85rem; color: var(--suave); }
+.linha-opt .nome { font-weight: 500; }
+.linha-opt .meta { font-size: .8rem; color: var(--suave); white-space: nowrap; }
+.linha-opt.escolhida .meta { color: var(--texto); font-weight: 600; }
+
+/* ---------- Disciplina em destaque (popup) ---------- */
+.destaque { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--borda); border-radius: 14px; padding: 16px 18px; background: var(--fundo); color: var(--texto); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.destaque::backdrop { background: rgba(10, 20, 35, .4); }
+.destaque[open] { animation: surgir .16s ease-out; }
+@keyframes surgir { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .destaque[open] { animation: none; } }
+.destaque-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.destaque-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
+.destaque-acoes .botao-secundario { margin-top: 0; }
