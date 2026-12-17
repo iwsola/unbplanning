@@ -36,6 +36,32 @@ por vez e pausa entre elas.
 Para **acrescentar cursos** depois, rode `SIGAA.coletar({ cursos: [ids novos], deptos: [] , ano, periodo })`
 e importe o JSON: o importador atualiza sem duplicar. Os ids dos cursos estão na tabela `curso`.
 
+3. **Pré-requisitos**: abra https://sigaa.unb.br/sigaa/public/componentes/busca_componentes.jsf,
+   cole `coletor/coletor.js` no console e rode com a lista de `python -m extrator --listar-codigos`:
+   ```js
+   await SIGAA.coletarRequisitos(['CIC0004', 'MAT0025' /* ... */]);   // baixa sigaa-requisitos.json
+   ```
+   Importe com `python -m extrator --json sigaa-requisitos.json`.
+
+## Site
+
+Site estático em `site/` (HTML, CSS e JavaScript puros, sem build). O estudante escolhe curso,
+currículo e o semestre que vai cursar; o site sugere as obrigatórias daquele semestre, mostra os
+pré-requisitos de cada uma e as turmas com horário, docente, local e vagas. Ao escolher turmas, a
+grade semanal é montada ao lado e os choques de horário aparecem em vermelho. A escolha fica salva
+no navegador (localStorage).
+
+Depois de importar dados novos, gere os JSON do site e sirva a pasta:
+
+```
+python -m extrator --site site/dados
+python -m http.server -d site 8000     # http://localhost:8000
+```
+
+Horários usados para os códigos SIGAA (UnB): M1 08:00, M2 08:55, M3 10:00, M4 10:55, M5 12:00,
+T1 12:55, T2 14:00, T3 14:55, T4 16:00, T5 16:55, T6 18:00, N1 19:00, N2 19:50, N3 20:50, N4 21:40
+(tabela `AULAS` em `site/app.js`).
+
 ## Banco de dados
 
 SQLite em `dados/grade.db` (esquema em `extrator/schema.sql`):
@@ -43,7 +69,7 @@ SQLite em `dados/grade.db` (esquema em `extrator/schema.sql`):
 - `unidade`, `curso`: cursos de graduação e o departamento de cada um.
 - `curriculo`, `curriculo_componente`: estruturas curriculares, com disciplinas obrigatórias
   (por semestre/nível) e optativas.
-- `componente`: disciplinas.
+- `componente`: disciplinas, com as expressões de pré-requisito, co-requisito e equivalência.
 - `departamento`, `turma`: turmas ofertadas no semestre (docente, horário, vagas, local).
 - `turma_horario`: o horário de cada turma "explodido" em dia/turno/aula, para checar conflitos.
   Código SIGAA: dias 2 (seg) a 7 (sáb), turno M/T/N, aulas 1 a 6. Ex.: `35T23` = ter e qui, tarde, aulas 2 e 3.
@@ -57,4 +83,5 @@ python -m pytest
 
 ## Status
 
-Extração de cursos, currículos e turmas pronta; site ainda não iniciado.
+Extração de cursos, currículos e turmas pronta. Site com sugestão de obrigatórias por semestre,
+pré-requisitos e montagem da grade. Falta coletar os pré-requisitos (coletor pronto).

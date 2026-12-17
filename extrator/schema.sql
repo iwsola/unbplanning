@@ -31,7 +31,12 @@ CREATE TABLE IF NOT EXISTS componente (
     codigo         TEXT PRIMARY KEY,  -- ex.: CIC0004
     nome           TEXT NOT NULL,
     carga_horaria  INTEGER,
-    unidade_sigla  TEXT REFERENCES unidade(sigla)
+    unidade_sigla  TEXT REFERENCES unidade(sigla),
+    -- Expressões do SIGAA, ex.: "( CIC0004 E MAT0025 ) OU ( CIC0007 )". NULL = não coletado.
+    pre_requisitos TEXT,
+    co_requisitos  TEXT,
+    equivalencias  TEXT,
+    requisitos_coletados_em TEXT      -- preenchido quando os requisitos foram coletados (mesmo sem nenhum)
 );
 
 CREATE TABLE IF NOT EXISTS curriculo_componente (
