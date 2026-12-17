@@ -7,6 +7,6 @@
 // Com os dois campos vazios, o site funciona só no modo local (convidado),
 // sem carregar nada do Supabase.
 window.GRADE_CONFIG = Object.freeze({
-  supabaseUrl: '',      // ex.: 'https://abcdefghijklmnop.supabase.co'
+  supabaseUrl: 'https://eravexniqqcauldlsclv.supabase.co',
   supabaseAnonKey: '',  // chave anon/publishable do projeto
 });
