@@ -40,9 +40,16 @@
   <main class="layout">
     <section class="coluna-disciplinas" aria-label="Disciplinas sugeridas">
       <div class="cabecalho-lista">
+        <div class="abas" role="tablist" aria-label="Tipo de disciplina">
+          <button id="aba-obrig" class="aba" type="button" role="tab" aria-selected="true">Obrigatórias</button>
+          <button id="aba-opt" class="aba" type="button" role="tab" aria-selected="false">Optativas <span id="qtd-opt" class="qtd"></span></button>
+        </div>
         <h2 id="titulo-lista">Carregando…</h2>
+        <label id="filtro-opt" class="check filtro-opt" hidden>
+          <input type="checkbox" id="so-ofertadas" checked> <span id="rotulo-ofertadas">Só as que têm turma neste semestre</span>
+        </label>
         <div class="busca">
-          <input id="busca" type="search" placeholder="Adicionar outra disciplina do currículo (nome ou código)" disabled autocomplete="off">
+          <input id="busca" type="search" placeholder="Buscar qualquer disciplina do currículo (nome ou código)" disabled autocomplete="off">
           <ul id="sugestoes" class="sugestoes" hidden></ul>
         </div>
       </div>
@@ -80,6 +87,18 @@
       </details>
     </aside>
   </main>
+
+  <dialog id="destaque" class="destaque" aria-labelledby="destaque-titulo">
+    <div class="destaque-topo">
+      <span id="destaque-titulo" class="passo">Disciplina</span>
+      <button id="destaque-fechar" class="x" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div id="destaque-conteudo"></div>
+    <div class="destaque-acoes">
+      <button id="destaque-fixar" class="botao-secundario" type="button"></button>
+      <button id="destaque-ok" class="botao-principal botao-pequeno" type="button">Pronto</button>
+    </div>
+  </dialog>
 
   <footer class="rodape">
     Dados públicos do SIGAA/UnB. Confira sempre no SIGAA antes de se matricular.

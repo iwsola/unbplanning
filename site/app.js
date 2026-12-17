@@ -17,6 +17,9 @@ const estado = {
   atrasadas: false, extras: [], escolhidas: {}, // escolhidas: {codigo: turma}
   previa: null, // {codigo, turma} sob o mouse
   aberta: null, // id da grade salva que está sendo editada
+  aba: 'obrig', // 'obrig' | 'opt'
+  soOfertadas: true,
+  destaque: null, // código da disciplina aberta no popup
 };
 const porCodigo = () => Object.fromEntries((estado.dados?.componentes || []).map((c) => [c.codigo, c]));
 
@@ -124,6 +127,10 @@ async function iniciar() {
   $('semestre').addEventListener('change', (ev) => { estado.semestre = Number(ev.target.value); salvar(); renderLista(); });
   $('atrasadas').addEventListener('change', (ev) => { estado.atrasadas = ev.target.checked; salvar(); renderLista(); });
   $('limpar').addEventListener('click', () => { estado.escolhidas = {}; salvar(); renderTudo(); });
+  $('aba-obrig').addEventListener('click', () => trocarAba('obrig'));
+  $('aba-opt').addEventListener('click', () => trocarAba('opt'));
+  $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
+  configurarDestaque();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
   $('nome-grade').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarGrade(false); });
@@ -188,7 +195,16 @@ function disciplinasVisiveis() {
   return { obrig: obrig.sort((a, b) => (b.semestre === s) - (a.semestre === s) || a.semestre - b.semestre), extras: [...extras, ...escolhidas] };
 }
 
-function renderTudo() { renderLista(); renderGrade(); }
+function renderTudo() { renderLista(); renderGrade(); renderDestaque(); }
+
+function trocarAba(aba) {
+  estado.aba = aba;
+  $('aba-obrig').setAttribute('aria-selected', aba === 'obrig');
+  $('aba-opt').setAttribute('aria-selected', aba === 'opt');
+  renderLista();
+}
+
+const optativas = () => (estado.dados?.componentes || []).filter((c) => c.tipo !== 'obrigatoria');
 
 function renderLista() {
   const lista = $('lista');
@@ -198,6 +214,10 @@ function renderLista() {
     lista.append(el('p', { class: 'vazio' }, 'Carregando disciplinas…'));
     return;
   }
+  const opts = optativas();
+  $('qtd-opt').textContent = opts.length ? `(${opts.length})` : '';
+  $('filtro-opt').hidden = estado.aba !== 'opt';
+  if (estado.aba === 'opt') { renderOptativas(lista, opts); return; }
   const { obrig, extras } = disciplinasVisiveis();
   $('titulo-lista').textContent = `Obrigatórias do ${estado.semestre}º semestre`;
   if (!obrig.length) lista.append(el('p', { class: 'vazio' }, 'Nenhuma obrigatória neste semestre do currículo. Use a busca para adicionar disciplinas.'));
@@ -254,6 +274,80 @@ function cartao(c, removivel = false) {
   }
 
   return el('article', { class: `cartao${escolhida ? ' escolhido' : ''}`, style: `--cor:${cor}` }, cab, req, turmas);
+}
+
+// Lista compacta das optativas: um clique abre a disciplina em destaque.
+function renderOptativas(lista, opts) {
+  const { ano, periodo } = estado.indice;
+  $('rotulo-ofertadas').textContent = ano ? `Só as que têm turma em ${ano}.${periodo}` : 'Só as que têm turma neste semestre';
+  const ofertadas = opts.filter((c) => c.turmas.length);
+  const visiveis = (estado.soOfertadas ? ofertadas : opts)
+    .slice().sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  $('titulo-lista').textContent = estado.soOfertadas
+    ? `Optativas com turma (${ofertadas.length} de ${opts.length})`
+    : `Optativas do currículo (${opts.length})`;
+  if (!visiveis.length) {
+    lista.append(el('p', { class: 'vazio' }, estado.soOfertadas
+      ? 'Nenhuma optativa deste currículo tem turma neste semestre. Desmarque o filtro para ver todas.'
+      : 'Este currículo não tem optativas cadastradas.'));
+    return;
+  }
+  const ul = el('ul', { class: 'lista-optativas' });
+  for (const c of visiveis) {
+    const t = estado.escolhidas[c.codigo];
+    ul.append(el('li', {}, el('button', {
+      type: 'button', class: `linha-opt${t ? ' escolhida' : ''}`, style: t ? `--cor:${corDe(c.codigo)}` : null,
+      onclick: () => abrirDestaque(c.codigo),
+    },
+      el('span', { class: 'cod' }, c.codigo),
+      el('span', { class: 'nome' }, titulo(c.nome)),
+      el('span', { class: 'meta' }, [c.ch ? `${c.ch}h` : null,
+        t ? `Na grade · T${t.turma}` : c.turmas.length ? `${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}` : 'sem turma',
+      ].filter(Boolean).join(' · ')))));
+  }
+  lista.append(ul);
+}
+
+// ---------- Disciplina em destaque (popup) ----------
+function configurarDestaque() {
+  const dlg = $('destaque');
+  const fechar = () => dlg.close();
+  $('destaque-fechar').addEventListener('click', fechar);
+  $('destaque-ok').addEventListener('click', fechar);
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) fechar(); }); // clique fora
+  dlg.addEventListener('close', () => {
+    estado.destaque = null; estado.previa = null;
+    renderLista(); renderGrade();
+  });
+  $('destaque-fixar').addEventListener('click', () => {
+    const cod = estado.destaque;
+    if (estado.extras.includes(cod)) estado.extras = estado.extras.filter((x) => x !== cod);
+    else estado.extras.push(cod);
+    salvar(); renderTudo();
+  });
+}
+
+function abrirDestaque(codigo) {
+  estado.destaque = codigo;
+  renderDestaque();
+  const dlg = $('destaque');
+  if (!dlg.open) dlg.showModal();
+}
+
+function renderDestaque() {
+  const cod = estado.destaque;
+  if (!cod) return;
+  const c = porCodigo()[cod];
+  if (!c) return;
+  const tipo = c.tipo === 'obrigatoria' ? `Obrigatória do ${c.semestre}º semestre` : titulo(c.tipo);
+  $('destaque-titulo').textContent = tipo;
+  const caixa = $('destaque-conteudo');
+  caixa.innerHTML = '';
+  caixa.append(cartao(c));
+  const obrigVisivel = c.tipo === 'obrigatoria' && disciplinasVisiveis().obrig.some((x) => x.codigo === cod);
+  const fixar = $('destaque-fixar');
+  fixar.hidden = obrigVisivel;
+  fixar.textContent = estado.extras.includes(cod) ? 'Tirar da minha lista' : 'Fixar na minha lista';
 }
 
 const limparDocente = (d) => (d || '').replace(/\s*\(\d+h\)/g, ',').replace(/,\s*$/, '').replace(/,(?=\S)/g, ', ');
@@ -595,8 +689,7 @@ function configurarBusca() {
     if (!achados.length) { ul.append(el('li', { class: 'vazio' }, 'Nada encontrado neste currículo')); ul.hidden = false; return; }
     for (const c of achados) {
       ul.append(el('li', {}, el('button', { type: 'button', onclick: () => {
-        if (!estado.extras.includes(c.codigo)) estado.extras.push(c.codigo);
-        salvar(); inp.value = ''; fechar(); renderLista();
+        inp.value = ''; fechar(); abrirDestaque(c.codigo);
       } }, el('b', {}, c.codigo), ` ${titulo(c.nome)}`,
       el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${c.turmas.length ? `${c.turmas.length} turma(s)` : 'sem turma'}`))));
     }
