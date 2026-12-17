@@ -1,27 +1,17 @@
 [
   {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Entardecer_no_Instituto_Central_de_Ci%C3%AAncias_%28ICC%29_%2841830656502%29.jpg/1920px-Entardecer_no_Instituto_Central_de_Ci%C3%AAncias_%28ICC%29_%2841830656502%29.jpg",
+    "arquivo": "icc-entardecer.jpg",
     "credito": "Entardecer no ICC · Foto: Universidade de Brasília, CC BY 2.0, via Wikimedia Commons",
     "fonte": "https://commons.wikimedia.org/wiki/File:Entardecer_no_Instituto_Central_de_Ci%C3%AAncias_%28ICC%29_%2841830656502%29.jpg"
   },
   {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Cotidiano_ICC_%2829069723644%29.jpg/1920px-Cotidiano_ICC_%2829069723644%29.jpg",
+    "arquivo": "icc-jardins.jpg",
     "credito": "Jardins do ICC · Foto: Universidade de Brasília, CC BY 2.0, via Wikimedia Commons",
     "fonte": "https://commons.wikimedia.org/wiki/File:Cotidiano_ICC_%2829069723644%29.jpg"
   },
   {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/BCE_%2829637915295%29.jpg/1920px-BCE_%2829637915295%29.jpg",
-    "credito": "Biblioteca Central · Foto: Universidade de Brasília, CC BY 2.0, via Wikimedia Commons",
-    "fonte": "https://commons.wikimedia.org/wiki/File:BCE_%2829637915295%29.jpg"
-  },
-  {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fa/Cotidiano_ICC_%2829660417446%29.jpg/1920px-Cotidiano_ICC_%2829660417446%29.jpg",
+    "arquivo": "icc-pilotis.jpg",
     "credito": "ICC · Foto: Universidade de Brasília, CC BY 2.0, via Wikimedia Commons",
     "fonte": "https://commons.wikimedia.org/wiki/File:Cotidiano_ICC_%2829660417446%29.jpg"
-  },
-  {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Biblioteca_Central_%28BCE%29_%2816317261801%29.jpg/1920px-Biblioteca_Central_%28BCE%29_%2816317261801%29.jpg",
-    "credito": "Biblioteca Central ao entardecer · Foto: Universidade de Brasília, CC BY 2.0, via Wikimedia Commons",
-    "fonte": "https://commons.wikimedia.org/wiki/File:Biblioteca_Central_%28BCE%29_%2816317261801%29.jpg"
   }
 ]
