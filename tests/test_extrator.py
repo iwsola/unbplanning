@@ -96,3 +96,16 @@ def test_importar_requisitos_e_exportar_site(tmp_path):
     assert comp["CIC0002"]["pre"].startswith("( ( CIC0004") and comp["CIC0002"]["requisitos_ok"]
     assert comp["CIC0004"]["requisitos_ok"] and comp["CIC0004"]["pre"] is None
     assert all(t["aulas"] for c in dados["componentes"] for t in c["turmas"])
+
+
+def test_grafia():
+    from extrator.grafia import Grafia
+    g = Grafia(["ÁLGEBRA 1", "HIDRÁULICA", "FÍSICA 1"])
+    assert g.corrigir("INTRODUCAO A ALGEBRA LINEAR") == "INTRODUÇÃO À ÁLGEBRA LINEAR"
+    assert g.corrigir("INTRODUCAO A SISTEMAS") == "INTRODUÇÃO A SISTEMAS"
+    assert g.corrigir("INSTALACOES HIDRAULICAS") == "INSTALAÇÕES HIDRÁULICAS"
+    assert g.corrigir("CALCULO NUMERICO") == "CALCULO NUMÉRICO"  # CÁLCULO só vem do vocabulário
+    assert g.corrigir("MECANICA DOS FLUIDOS") == "MECÂNICA DOS FLUIDOS"
+    assert g.corrigir("ENGENHARIA ELETRONICA") == "ENGENHARIA ELETRÔNICA"
+    assert g.corrigir("RELATORIO DE ESTAGIO") == "RELATÓRIO DE ESTAGIO"
+    assert g.corrigir("FÍSICA 1") == "FÍSICA 1"

@@ -12,6 +12,8 @@ import pathlib
 import re
 import sqlite3
 
+from .grafia import Grafia
+
 _COD = re.compile(r"[A-Z]{3}\d{4}")
 
 
@@ -53,10 +55,11 @@ def exportar_site(con: sqlite3.Connection, destino: str | pathlib.Path) -> dict[
         cursos.append({"id": c["id"], "nome": c["nome"], "grau": c["grau"], "turno": c["turno"],
                        "sede": c["sede"], "curriculos": curriculos})
 
+    grafia = Grafia([r[0] for r in con.execute("SELECT nome FROM componente")])
     n_curr = 0
     for curso in cursos:
         for cur in curso["curriculos"]:
-            _exportar_curriculo(con, destino, cur["id"], ano, per)
+            _exportar_curriculo(con, destino, cur["id"], ano, per, grafia)
             n_curr += 1
 
     _escrever(destino / "indice.json", {"ano": ano, "periodo": per, "cursos": cursos})
@@ -82,7 +85,7 @@ def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, 
     return saida
 
 
-def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int, ano, per) -> None:
+def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int, ano, per, grafia: Grafia) -> None:
     linhas = con.execute(
         "SELECT cc.tipo, cc.semestre, c.* FROM curriculo_componente cc "
         "JOIN componente c ON c.codigo = cc.componente_codigo WHERE cc.curriculo_id = ? "
@@ -98,7 +101,7 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
     for r in linhas:
         citados |= _codigos(r["pre_requisitos"], r["co_requisitos"])
         componentes.append({
-            "codigo": r["codigo"], "nome": r["nome"], "ch": r["carga_horaria"], "tipo": r["tipo"],
+            "codigo": r["codigo"], "nome": grafia.corrigir(r["nome"]), "ch": r["carga_horaria"], "tipo": r["tipo"],
             "semestre": r["semestre"],
             "pre": r["pre_requisitos"], "co": r["co_requisitos"], "equiv": r["equivalencias"],
             "requisitos_ok": r["requisitos_coletados_em"] is not None,
@@ -110,7 +113,7 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
     nomes = {}
     if fora:
         marc = ",".join("?" * len(fora))
-        nomes = {r["codigo"]: r["nome"] for r in con.execute(
+        nomes = {r["codigo"]: grafia.corrigir(r["nome"]) for r in con.execute(
             f"SELECT codigo, nome FROM componente WHERE codigo IN ({marc})", fora)}
     _escrever(destino / "curriculo" / f"{cid}.json", {"id": cid, "componentes": componentes, "outros": nomes})
 
