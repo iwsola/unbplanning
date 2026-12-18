@@ -667,3 +667,10 @@ a.botao-link { display: inline; }
   .entrar-cartao { padding: 24px 18px; }
   .boas-vindas-acoes .botao-principal { width: 100%; }
 }
+/* Botões de pré-requisitos e equivalentes nos cartões */
+.botoes-req { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.botao-req { font: inherit; font-size: .82rem; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 999px; background: var(--campo); color: var(--texto); cursor: pointer; }
+.botao-req:hover:not(:disabled) { border-color: var(--primaria); }
+.botao-req.aberto { background: var(--foco); border-color: var(--primaria); color: var(--primaria); font-weight: 600; }
+.botao-req:disabled { opacity: .55; cursor: default; }
+.painel-req { margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); line-height: 1.9; }
