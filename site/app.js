@@ -13,6 +13,7 @@ const estado = {
   modoHorario: 'turno', // 'turno' (mini-grade) | 'codigo' (código SIGAA, ex.: 2M12)
   codigo: null, // {texto, slots: Set de "2M1", invalidos: [], modo: 'algum' | 'dentro'}
   destaque: null, // código da disciplina aberta no popup
+  previaSugestao: null, // aba Sugerir: [{c, turma}] mostrados na grade como prévia
   feitas: materiasFeitas(), // do perfil: matérias que a pessoa já fez
   mostrarFeitas: false,
 };
@@ -124,6 +125,7 @@ async function iniciar() {
   $('limpar').addEventListener('click', () => { estado.escolhidas = {}; salvar(); renderTudo(); });
   $('aba-obrig').addEventListener('click', () => trocarAba('obrig'));
   $('aba-opt').addEventListener('click', () => trocarAba('opt'));
+  $('aba-sug').addEventListener('click', () => trocarAba('sug'));
   $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
   $('so-cabem').addEventListener('change', (ev) => { estado.soCabem = ev.target.checked; renderLista(); });
   $('limpar-horario').addEventListener('click', () => {
@@ -217,6 +219,8 @@ function trocarAba(aba) {
   estado.aba = aba;
   $('aba-obrig').setAttribute('aria-selected', aba === 'obrig');
   $('aba-opt').setAttribute('aria-selected', aba === 'opt');
+  $('aba-sug').setAttribute('aria-selected', aba === 'sug');
+  if (aba !== 'sug' && estado.previaSugestao) { estado.previaSugestao = null; sugerir.fixa = null; renderGrade(); }
   renderLista();
 }
 
@@ -234,6 +238,7 @@ function renderLista() {
   $('qtd-opt').textContent = opts.length ? `(${opts.length})` : '';
   $('filtro-opt').hidden = estado.aba !== 'opt';
   if (estado.aba === 'opt') { renderOptativas(lista, opts); return; }
+  if (estado.aba === 'sug') { renderSugerir(lista); return; }
   const { obrig, extras, feitasOcultas } = disciplinasVisiveis();
   $('titulo-lista').textContent = `Obrigatórias do ${estado.semestre}º semestre`;
   lista.append(faixaPerfil(feitasOcultas));
@@ -595,6 +600,7 @@ function renderGrade() {
   for (const [cod, t] of Object.entries(estado.escolhidas)) marcar(cod, t, false);
   const p = estado.previa;
   if (p && estado.escolhidas[p.codigo]?.turma !== p.turma.turma) marcar(p.codigo, p.turma, true);
+  for (const x of estado.previaSugestao || []) if (!estado.escolhidas[x.c.codigo]) marcar(x.c.codigo, x.turma, true);
 
   const usados = Object.keys(ocupacao);
   const temSab = usados.some((a) => a[0] === '7');
