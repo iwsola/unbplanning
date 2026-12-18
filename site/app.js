@@ -339,10 +339,56 @@ function cartao(c, removivel = false) {
       el('div', { class: 'turma-info' },
         el('div', {}, el('b', {}, `Turma ${t.turma}`), ' · ', descreverHorario(t.horario)),
         el('div', { class: 'detalhe' }, [titulo(limparDocente(t.docente)), t.local, vagas].filter(Boolean).join(' · ')),
+        avisoReserva(t),
         choques.length ? el('div', { class: 'aviso' }, `Choca com ${choques.join(', ')}`) : null)));
   }
 
   return el('article', { class: `cartao${escolhida ? ' escolhido' : ''}`, style: `--cor:${cor}` }, cab, req, turmas);
+}
+
+// ---------- Vagas reservadas por curso ----------
+// t.reservas: [{curso: id do curso no SIGAA ou null, nome, vagas}], vindo da coleta
+// da área logada do SIGAA. Sem esse campo a turma não mostra aviso nenhum.
+const semAcento = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+function reservaDaTurma(t) {
+  const rs = (t.reservas || []).filter((r) => r && r.vagas > 0);
+  if (!rs.length) return null;
+  const curso = estado.indice?.cursos.find((c) => c.id === estado.curso);
+  const minha = (r) => (r.curso != null ? r.curso === estado.curso : !!curso && semAcento(r.nome) === semAcento(curso.nome));
+  const meus = rs.filter(minha);
+  const reservadas = rs.reduce((n, r) => n + r.vagas, 0);
+  const livres = t.vagas != null ? Math.max(0, t.vagas - reservadas) : null;
+  const nomesDe = (lista) => [...new Set(lista.map((r) => titulo(r.nome)))];
+  if (meus.length) {
+    const vagas = meus.reduce((n, r) => n + r.vagas, 0);
+    const outros = rs.filter((r) => !minha(r));
+    return { tipo: 'meu', vagas, outras: reservadas - vagas, nomesOutros: nomesDe(outros) };
+  }
+  const nomes = nomesDe(rs);
+  return { tipo: livres ? 'parcial' : 'outros', nomes, reservadas, livres };
+}
+
+function avisoReserva(t) {
+  const r = reservaDaTurma(t);
+  if (!r) return null;
+  const lista = (n) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0]);
+  if (r.tipo === 'meu') {
+    const qtd = `${r.vagas} ${r.vagas === 1 ? 'vaga' : 'vagas'}`;
+    // Poucas vagas para o seu curso e a maioria para outros: avisa junto.
+    const resto = r.outras > r.vagas ? ` As outras ${r.outras} reservadas são de ${lista(r.nomesOutros)}.` : '';
+    return el('div', { class: 'reserva reserva-meu' }, icone('ok'),
+      el('span', {}, `Vagas reservadas para seu curso! Aproveite! (${qtd})`, resto ? el('span', { class: 'reserva-resto' }, resto) : null));
+  }
+  const para = lista(r.nomes);
+  if (r.tipo === 'parcial') {
+    return el('div', { class: 'reserva reserva-parcial' }, icone('pendente'),
+      `${r.reservadas} das ${t.vagas} vagas são reservadas para ${para}. Sobram ${r.livres} para os demais cursos.`);
+  }
+  return el('div', { class: 'reserva reserva-outros' }, icone('falta'),
+    el('span', {}, el('b', {}, 'Cuidado: '),
+      `as vagas desta turma são reservadas para ${para}, então você pode não conseguir se matricular nela. `
+      + 'Dá para tentar na matrícula extraordinária, mas não é garantido.'));
 }
 
 function statusRequisitos(c) {

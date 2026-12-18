@@ -77,3 +77,14 @@ CREATE TABLE IF NOT EXISTS turma_horario (
     aula     INTEGER NOT NULL,        -- posição da aula no turno (1..6)
     PRIMARY KEY (turma_id, dia, turno, aula)
 );
+
+-- Vagas reservadas por curso (painel da turma na área logada do SIGAA).
+CREATE TABLE IF NOT EXISTS turma_reserva (
+    turma_id     INTEGER NOT NULL REFERENCES turma(id) ON DELETE CASCADE,
+    curso_nome   TEXT NOT NULL,        -- como o SIGAA escreve, ex.: ENGENHARIA DE COMPUTAÇÃO/CIC - Bacharelado - Presencial - D
+    curso_id     INTEGER REFERENCES curso(id),  -- NULL quando não deu para identificar o curso
+    vagas        INTEGER,
+    ingressantes INTEGER,
+    demais       INTEGER,
+    PRIMARY KEY (turma_id, curso_nome)
+);

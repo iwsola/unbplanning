@@ -126,3 +126,65 @@ def test_formato_compacto(tmp_path):
         {"codigo": "CIC0004", "nome": "ALGORITMOS", "ch": 90, "tipo": "obrigatoria", "nivel": 1},
         {"codigo": "MAT0025", "nome": "CALCULO 1", "ch": 90, "tipo": "optativa", "nivel": None},
     ]
+
+
+def test_importar_reservas(tmp_path):
+    import json
+    from extrator.coleta import importar_json
+    from extrator.site import exportar_site
+    con = _banco_amostra(tmp_path)
+    dados = {"coletado_em": "2026-12-18T00:00:00Z", "reservas": [
+        {"id": 1, "componente": "CIC0002", "turma": "01", "ano_periodo": "2026.2", "reservas": [
+            {"curso": "CIÊNCIA DA COMPUTAÇÃO/CIC - Bacharelado - Presencial - D", "vagas": 30, "ingressantes": 20, "demais": 10},
+            {"curso": "ADMINISTRAÇÃO/ADM - Bacharelado - Presencial - D", "vagas": 0},
+            {"curso": "CURSO QUE NÃO EXISTE/XYZ - Bacharelado", "vagas": 5},
+        ]},
+        {"id": 2, "componente": "XXX0000", "turma": "01", "ano_periodo": "2026.2", "reservas": []},
+    ]}
+    arq = tmp_path / "res.json"
+    arq.write_text(json.dumps(dados), encoding="utf-8")
+    assert importar_json(con, arq)["reservas"] == 1
+    assert importar_json(con, arq)["reservas"] == 1  # idempotente
+    linhas = con.execute("SELECT curso_nome, curso_id, vagas FROM turma_reserva ORDER BY curso_nome").fetchall()
+    assert len(linhas) == 3
+    assert ("CIÊNCIA DA COMPUTAÇÃO/CIC - Bacharelado - Presencial - D", 414599, 30) in [tuple(r) for r in linhas]
+    assert [r[1] for r in linhas if r[0].startswith("CURSO QUE")] == [None]
+
+    exportar_site(con, tmp_path / "site")
+    turmas = json.loads((tmp_path / "site" / "turmas.json").read_text(encoding="utf-8"))
+    t = next(t for t in turmas["CIC0002"] if t["turma"] == "01")
+    assert t["reservas"] == [
+        {"curso": 414599, "nome": "CIÊNCIA DA COMPUTAÇÃO", "vagas": 30},
+        {"curso": None, "nome": "CURSO QUE NÃO EXISTE", "vagas": 5},
+    ]
+    assert all("reservas" not in x for lista in turmas.values() for x in lista if x is not t)
+
+
+def test_importar_reservas_por_curso(tmp_path):
+    import json
+    from extrator.coleta import importar_json
+    from extrator.site import exportar_site
+    con = _banco_amostra(tmp_path)
+    horario = con.execute(
+        "SELECT horario FROM turma WHERE componente_codigo = 'CIC0002' AND codigo_turma = '01'").fetchone()[0]
+    dados = {"periodo": "2026.2", "coletado_em": "2026-12-18", "erros": [], "cursos_sem_turmas": [], "reservas": [
+        {"curso_codigo": "414599", "curso_nome": "CURSO DE CIÊNCIA DA COMPUTAÇÃO / CIC", "componente": "CIC0002",
+         "turma": "01", "horario": f"{horario} (10/08/2026 - 14/12/2026)", "vagas_reservadas": 30, "vagas_total": None},
+        {"curso_codigo": "999", "curso_nome": "CURSO DE OUTRA COISA / XYZ", "componente": "CIC0002",
+         "turma": "01", "horario": horario, "vagas_reservadas": 5, "vagas_total": None},
+        # horário diferente do código da turma: só entra se outra turma tiver esse horário
+        {"curso_codigo": "414599", "curso_nome": "X", "componente": "CIC0004", "turma": "10",
+         "horario": "7N12", "vagas_reservadas": 9, "vagas_total": None},
+    ]}
+    arq = tmp_path / "rc.json"
+    arq.write_text(json.dumps(dados), encoding="utf-8")
+    assert importar_json(con, arq)["reservas"] == 2
+    assert importar_json(con, arq)["reservas"] == 2  # retrato do semestre: não acumula
+    assert con.execute("SELECT count(*) FROM turma_reserva").fetchone()[0] == 2
+    exportar_site(con, tmp_path / "site")
+    turmas = json.loads((tmp_path / "site" / "turmas.json").read_text(encoding="utf-8"))
+    t = next(t for t in turmas["CIC0002"] if t["turma"] == "01")
+    assert t["reservas"] == [
+        {"curso": 414599, "nome": "CIÊNCIA DA COMPUTAÇÃO", "vagas": 30},
+        {"curso": None, "nome": "OUTRA COISA", "vagas": 5},
+    ]
