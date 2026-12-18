@@ -10,6 +10,8 @@ const estado = {
   soOfertadas: true,
   soCabem: false, // optativas: só turmas sem choque com a grade
   horarios: null, // optativas: Set de "dia+turno" permitidos ("2M"); null = qualquer horário
+  modoHorario: 'turno', // 'turno' (mini-grade) | 'codigo' (código SIGAA, ex.: 2M12)
+  codigo: null, // {texto, slots: Set de "2M1", invalidos: [], modo: 'algum' | 'dentro'}
   destaque: null, // código da disciplina aberta no popup
   feitas: materiasFeitas(), // do perfil: matérias que a pessoa já fez
   mostrarFeitas: false,
@@ -124,7 +126,14 @@ async function iniciar() {
   $('aba-opt').addEventListener('click', () => trocarAba('opt'));
   $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
   $('so-cabem').addEventListener('change', (ev) => { estado.soCabem = ev.target.checked; renderLista(); });
-  $('limpar-horario').addEventListener('click', () => { estado.horarios = null; renderLista(); });
+  $('limpar-horario').addEventListener('click', () => {
+    if (estado.modoHorario === 'codigo') { $('codigo-horario').value = ''; definirCodigo(''); return; }
+    estado.horarios = null; renderLista();
+  });
+  $('modo-turno').addEventListener('click', () => trocarModoHorario('turno'));
+  $('modo-codigo').addEventListener('click', () => trocarModoHorario('codigo'));
+  $('codigo-horario').addEventListener('input', (ev) => definirCodigo(ev.target.value));
+  document.querySelectorAll('input[name="modo-codigo"]').forEach((r) => r.addEventListener('change', () => definirCodigo($('codigo-horario').value)));
   configurarDestaque();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
@@ -342,19 +351,52 @@ function statusRequisitos(c) {
 
 // ---------- Busca de optativas por horário ----------
 const TURNOS = { M: 'Manhã', T: 'Tarde', N: 'Noite' };
-const filtroHorarioAtivo = () => estado.soCabem || !!estado.horarios;
+const codigoAtivo = () => estado.modoHorario === 'codigo' && !!estado.codigo?.slots.size;
+const turnoAtivo = () => estado.modoHorario === 'turno' && !!estado.horarios;
+const filtroHorarioAtivo = () => estado.soCabem || turnoAtivo() || codigoAtivo();
 
-// A turma passa se todas as aulas caem nos dias/turnos marcados e,
-// com "cabem na grade", se não choca com nenhuma turma escolhida.
+// Código de horário do SIGAA ("2M12 35T23") -> Set de aulas ("2M1", "2M2", ...).
+const RE_HORARIO = /^([2-7]+)([MTN])([1-7]+)$/;
+function lerCodigoHorario(texto) {
+  const slots = new Set(), invalidos = [];
+  for (const bloco of (texto || '').toUpperCase().split(/[\s,;]+/).filter(Boolean)) {
+    const m = bloco.match(RE_HORARIO);
+    const aulas = m ? [...m[3]].filter((n) => HORA[m[2] + n]) : [];
+    if (!m || aulas.length !== m[3].length) { invalidos.push(bloco); continue; }
+    for (const d of m[1]) for (const n of aulas) slots.add(d + m[2] + n);
+  }
+  return { slots, invalidos };
+}
+const pareceCodigoHorario = (q) => /^([2-7]+[mtn][1-7]+[\s,;]*)+$/i.test(q.trim());
+
+function definirCodigo(texto) {
+  const modo = document.querySelector('input[name="modo-codigo"]:checked')?.value || 'algum';
+  estado.codigo = { texto, modo, ...lerCodigoHorario(texto) };
+  renderLista();
+}
+
+function trocarModoHorario(modo) {
+  estado.modoHorario = modo;
+  renderLista();
+  if (modo === 'codigo') $('codigo-horario').focus();
+}
+
+// A turma passa se cai nos horários escolhidos (dias/turnos marcados, ou o
+// código SIGAA digitado) e, com "cabem na grade", se não choca com a grade.
 function turmaNoHorario(t, codigo) {
   if (!t.aulas?.length) return false; // turma sem horário definido
-  if (estado.horarios && !t.aulas.every((a) => estado.horarios.has(a.slice(0, 2)))) return false;
+  if (turnoAtivo() && !t.aulas.every((a) => estado.horarios.has(a.slice(0, 2)))) return false;
+  if (codigoAtivo()) {
+    const { slots, modo } = estado.codigo;
+    if (modo === 'dentro' ? !t.aulas.every((a) => slots.has(a)) : !t.aulas.some((a) => slots.has(a))) return false;
+  }
   if (estado.soCabem && conflitos(t, codigo).length) return false;
   return true;
 }
 
 // Clique num horário vazio da grade: lista as optativas que cabem ali.
 function buscarOptativasEm(chave) {
+  estado.modoHorario = 'turno';
   estado.horarios = new Set([chave]);
   estado.soCabem = true;
   trocarAba('opt');
@@ -388,9 +430,31 @@ function renderMiniGrade() {
       type: 'button', class: `celula${h && on(d + k) ? ' marcada' : ''}`, 'aria-pressed': h && on(d + k) ? 'true' : 'false',
       'aria-label': `${DIAS[d]} ${nome.toLowerCase()}`, onclick: () => alternarHorarios([d + k]),
     })))))));
-  $('limpar-horario').hidden = !h;
-  $('resumo-horario').textContent = h ? `· ${h.size} turno${h.size > 1 ? 's' : ''} marcado${h.size > 1 ? 's' : ''}` : '· qualquer horário';
-  if (h) $('filtro-horario').open = true;
+  const porCodigo = estado.modoHorario === 'codigo';
+  $('modo-turno').setAttribute('aria-selected', !porCodigo);
+  $('modo-codigo').setAttribute('aria-selected', porCodigo);
+  $('painel-turno').hidden = porCodigo;
+  $('painel-codigo').hidden = !porCodigo;
+  const cod = estado.codigo;
+  const erro = porCodigo && cod?.invalidos.length
+    ? `Não entendi ${cod.invalidos.join(', ')}. Use dias de 2 a 7, turno M, T ou N e aulas (M1–M5, T1–T6, N1–N4).` : '';
+  $('erro-codigo').textContent = erro;
+  $('erro-codigo').hidden = !erro;
+  const ativo = porCodigo ? codigoAtivo() : !!h;
+  $('limpar-horario').hidden = !(porCodigo ? cod?.texto : h);
+  $('resumo-horario').textContent = !ativo ? '· qualquer horário'
+    : porCodigo ? `· ${descreverHorario(cod.texto.toUpperCase().split(/[\s,;]+/).filter((b) => RE_HORARIO.test(b)).join(' '))}`
+      : `· ${h.size} turno${h.size > 1 ? 's' : ''} marcado${h.size > 1 ? 's' : ''}`;
+  if (ativo) $('filtro-horario').open = true;
+}
+
+// Busca geral com código de horário: usa como filtro nas optativas.
+function filtrarOptativasPorCodigo(texto) {
+  estado.modoHorario = 'codigo';
+  $('codigo-horario').value = texto;
+  trocarAba('opt');
+  definirCodigo(texto);
+  $('filtro-horario').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 // Lista compacta das optativas: um clique abre a disciplina em destaque.
@@ -922,6 +986,7 @@ function configurarBusca() {
     const q = normal(inp.value.trim());
     ul.innerHTML = '';
     if (q.length < 2 || !estado.dados) return fechar();
+    if (pareceCodigoHorario(q)) return sugerirPorHorario(inp.value.trim().toUpperCase());
     const achados = estado.dados.componentes
       .filter((c) => normal(c.codigo).includes(q) || normal(c.nome).includes(q))
       .sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0))
@@ -935,6 +1000,26 @@ function configurarBusca() {
     }
     ul.hidden = false;
   });
+  // "2M12": disciplinas com turma nesse horário, mais o atalho para filtrar as optativas.
+  function sugerirPorHorario(texto) {
+    const { slots } = lerCodigoHorario(texto);
+    ul.append(el('li', {}, el('button', { type: 'button', class: 'sugestao-filtro', onclick: () => {
+      inp.value = ''; fechar(); filtrarOptativasPorCodigo(texto);
+    } }, el('b', {}, `Filtrar optativas por ${texto}`), el('small', {}, ` · ${descreverHorario(texto)}`))));
+    const achados = estado.dados.componentes
+      .map((c) => ({ c, ts: c.turmas.filter((t) => t.aulas?.some((a) => slots.has(a))) }))
+      .filter((x) => x.ts.length)
+      .sort((a, b) => (a.c.tipo === 'obrigatoria') - (b.c.tipo === 'obrigatoria') || a.c.nome.localeCompare(b.c.nome, 'pt-BR'))
+      .slice(0, 12);
+    if (!achados.length) ul.append(el('li', { class: 'vazio' }, 'Nenhuma disciplina do currículo tem turma nesse horário'));
+    for (const { c, ts } of achados) {
+      ul.append(el('li', {}, el('button', { type: 'button', onclick: () => {
+        inp.value = ''; fechar(); abrirDestaque(c.codigo);
+      } }, el('b', {}, c.codigo), ` ${titulo(c.nome)}`,
+      el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${ts.map((t) => `T${t.turma}`).join(', ')}`))));
+    }
+    ul.hidden = false;
+  }
   inp.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
   document.addEventListener('click', (ev) => { if (!ev.target.closest('.busca')) fechar(); });
 }

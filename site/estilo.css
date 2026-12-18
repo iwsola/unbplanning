@@ -251,6 +251,14 @@ h2 { font-size: 1.1rem; margin: 0; }
 .link-botao { border: 0; background: none; color: var(--primaria); padding: 4px 0; font-size: .85rem; text-decoration: underline; }
 .linha-opt .horarios-opt { display: block; font-size: .78rem; font-weight: 400; color: var(--suave); margin-top: 2px; }
 .turma.fora { opacity: .5; }
+.modos-horario { display: inline-flex; gap: 4px; padding: 3px; margin: 8px 0 2px; background: var(--realce); border-radius: 8px; }
+.modos-horario button { border: 0; background: none; color: var(--suave); padding: 4px 10px; border-radius: 6px; font-size: .82rem; font-weight: 600; }
+.modos-horario button[aria-selected="true"] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px var(--sombra); }
+#codigo-horario { width: 100%; max-width: 320px; padding: 7px 10px; border: 1px solid var(--borda); border-radius: 7px; background: var(--campo); color: var(--texto); font: inherit; text-transform: uppercase; letter-spacing: .03em; }
+.opcoes-codigo { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: .85rem; }
+.opcoes-codigo label { display: flex; align-items: center; gap: 5px; }
+.erro-codigo { margin: 6px 0 0; font-size: .8rem; color: var(--erro); }
+.sugestao-filtro b { color: var(--primaria); }
 .grade td.livre { cursor: pointer; }
 .grade td.livre:hover { background: var(--realce); }
 .lista-optativas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

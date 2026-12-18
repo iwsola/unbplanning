@@ -48,9 +48,24 @@
             <input type="checkbox" id="so-cabem"> Só as que cabem na minha grade (sem choque)
           </label>
           <details id="filtro-horario" class="filtro-horario">
-            <summary>Buscar por dia e turno <span id="resumo-horario" class="resumo-horario"></span></summary>
-            <p class="dica">Marque os horários em que você pode ter aula. Aparecem as optativas com alguma turma toda dentro deles.</p>
-            <table id="mini-grade" class="mini-grade"></table>
+            <summary>Buscar por horário <span id="resumo-horario" class="resumo-horario"></span></summary>
+            <div class="modos-horario" role="tablist" aria-label="Como buscar por horário">
+              <button id="modo-turno" type="button" role="tab" aria-selected="true">Dia e turno</button>
+              <button id="modo-codigo" type="button" role="tab" aria-selected="false">Código SIGAA</button>
+            </div>
+            <div id="painel-turno">
+              <p class="dica">Marque os horários em que você pode ter aula. Aparecem as optativas com alguma turma toda dentro deles.</p>
+              <table id="mini-grade" class="mini-grade"></table>
+            </div>
+            <div id="painel-codigo" hidden>
+              <p class="dica">Digite horários no formato do SIGAA: dias (2 = Seg … 7 = Sáb), turno (M, T, N) e aulas. Ex.: <b>2M12</b> é segunda 08:00–09:50; <b>35T23</b> é terça e quinta 14:00–15:50. Separe vários com espaço.</p>
+              <input id="codigo-horario" type="text" placeholder="Ex.: 2M12 35T23" autocomplete="off" spellcheck="false" aria-describedby="erro-codigo">
+              <div class="opcoes-codigo">
+                <label><input type="radio" name="modo-codigo" value="algum" checked> Com aula nesses horários</label>
+                <label><input type="radio" name="modo-codigo" value="dentro"> Toda dentro desses horários</label>
+              </div>
+              <p id="erro-codigo" class="erro-codigo" hidden></p>
+            </div>
             <button id="limpar-horario" type="button" class="link-botao">Qualquer horário</button>
           </details>
         </div>
