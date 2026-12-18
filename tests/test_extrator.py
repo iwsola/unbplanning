@@ -175,12 +175,19 @@ def test_importar_reservas_por_curso(tmp_path):
         # horário diferente do código da turma: só entra se outra turma tiver esse horário
         {"curso_codigo": "414599", "curso_nome": "X", "componente": "CIC0004", "turma": "10",
          "horario": "7N12", "vagas_reservadas": 9, "vagas_total": None},
+        # turma que só aparece na página do curso: é criada com docente e horário da reserva
+        {"curso_codigo": "414599", "curso_nome": "X", "componente": "CIC0002", "turma": "77",
+         "horario": "6M12 (10/08/2026 - 14/12/2026)", "vagas_reservadas": 4, "vagas_total": None,
+         "texto_original": "2026.2 77 FULANA DE TAL 4 6M12 (10/08/2026 - 14/12/2026)"},
     ]}
     arq = tmp_path / "rc.json"
     arq.write_text(json.dumps(dados), encoding="utf-8")
-    assert importar_json(con, arq)["reservas"] == 2
-    assert importar_json(con, arq)["reservas"] == 2  # retrato do semestre: não acumula
-    assert con.execute("SELECT count(*) FROM turma_reserva").fetchone()[0] == 2
+    assert importar_json(con, arq)["reservas"] == 3
+    assert importar_json(con, arq)["reservas"] == 3  # retrato do semestre: não acumula
+    assert con.execute("SELECT count(*) FROM turma_reserva").fetchone()[0] == 3
+    nova = con.execute("SELECT docente, horario, inicio, vagas_ofertadas FROM turma "
+                       "WHERE componente_codigo = 'CIC0002' AND codigo_turma = '77'").fetchall()
+    assert [tuple(x) for x in nova] == [("FULANA DE TAL", "6M12", "2026-08-10", None)]
     exportar_site(con, tmp_path / "site")
     turmas = json.loads((tmp_path / "site" / "turmas.json").read_text(encoding="utf-8"))
     t = next(t for t in turmas["CIC0002"] if t["turma"] == "01")
