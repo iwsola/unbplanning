@@ -193,8 +193,62 @@ def curso_da_reserva(texto: str, por_matriz: dict[str, int], por_nome: dict[str,
     return next(iter(ids)) if len(ids) == 1 else None
 
 
+def _achar_turma(con: sqlite3.Connection, comp: str, turma: str, ano: int, per: int, horario: str | None):
+    """Id da turma; se o horário informado não bate, tenta a turma do mesmo componente com esse horário."""
+    row = con.execute(
+        "SELECT id, horario FROM turma WHERE componente_codigo = ? AND ano = ? AND periodo = ? AND codigo_turma = ?",
+        (comp, ano, per, turma),
+    ).fetchone()
+    h = re.sub(r"\s*\(.*?\)", "", horario or "").strip()
+    if row and (not h or (row[1] or "") == h):
+        return row[0]
+    if h:
+        mesmos = con.execute(
+            "SELECT id FROM turma WHERE componente_codigo = ? AND ano = ? AND periodo = ? AND horario = ?",
+            (comp, ano, per, h),
+        ).fetchall()
+        if len(mesmos) == 1:
+            return mesmos[0][0]
+        return None
+    return row[0] if row else None
+
+
+def importar_reservas_por_curso(con: sqlite3.Connection, dados: dict) -> int:
+    """Formato da coleta pelas páginas públicas dos cursos (Ensino > Turmas):
+    {periodo: "2027.1", reservas: [{curso_codigo, curso_nome, componente, turma, horario, vagas_reservadas}]}.
+    É um retrato completo do semestre: apaga as reservas antigas do período antes de gravar.
+    Devolve quantas linhas foram gravadas."""
+    ano, per = (int(x) for x in str(dados["periodo"]).split("."))
+    cursos = {r[0] for r in con.execute("SELECT id FROM curso")}
+    n = 0
+    with con:
+        con.execute(
+            "DELETE FROM turma_reserva WHERE turma_id IN (SELECT id FROM turma WHERE ano = ? AND periodo = ?)",
+            (ano, per),
+        )
+        for r in dados["reservas"]:
+            vagas = r.get("vagas_reservadas")
+            if not r.get("componente") or not r.get("turma") or not vagas:
+                continue
+            tid = _achar_turma(con, r["componente"], str(r["turma"]), ano, per, r.get("horario"))
+            if tid is None:
+                continue
+            cid = int(r["curso_codigo"]) if str(r.get("curso_codigo", "")).isdigit() else None
+            # O id entra no nome para dois cursos de mesmo nome (ex.: diurno e noturno) não se misturarem.
+            nome = f"{r.get('curso_nome') or '?'} [{cid}]" if cid else (r.get("curso_nome") or "?")
+            con.execute(
+                "INSERT INTO turma_reserva (turma_id, curso_nome, curso_id, vagas) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(turma_id, curso_nome) DO UPDATE SET vagas = excluded.vagas",
+                (tid, nome, cid if cid in cursos else None, int(vagas)),
+            )
+            n += 1
+    return n
+
+
 def importar_reservas(con: sqlite3.Connection, dados: dict) -> int:
     """Grava vagas reservadas por curso (coletor: SIGAA.coletarReservas)."""
+    if "periodo" in dados and any("curso_codigo" in r for r in dados.get("reservas", [])):
+        return importar_reservas_por_curso(con, dados)
     por_matriz, por_nome = _mapa_cursos(con)
     n = 0
     with con:

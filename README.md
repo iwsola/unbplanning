@@ -174,7 +174,7 @@ Depois:
 python -m extrator --json ~/Downloads/sigaa-2027-1.json --site site/dados
 ```
 
-As reservas não aparecem na lista pública de turmas: só no painel "Informações da Turma" do Portal do Discente (`/sigaa/graduacao/turma/view_painel.jsf?id=<id da turma>`), e os ids das turmas só aparecem nas telas da área logada. O importador liga cada reserva ao curso pela matriz curricular (tabela `curriculo`), e o site mostra em cada turma se as vagas são reservadas para o curso escolhido ou para outros. O formato da tabela de reservas foi deduzido de uma turma sem reservas: confira `celulas` no JSON da primeira coleta com reservas.
+As reservas por curso estão na página pública de cada curso (Ensino > Turmas), que lista as turmas do semestre com as vagas reservadas para aquele curso. A coleta de 2027.1 está em `dados/reservas-2027-1.json` (formato `{periodo, reservas: [{curso_codigo, curso_nome, componente, turma, horario, vagas_reservadas}]}`) e é importada com `python -m extrator --json dados/reservas-2027-1.json --site site/dados`. Cada importação substitui as reservas do semestre. Quando o código da turma não bate com o horário, o importador usa a turma do mesmo componente com aquele horário. Também dá para coletar pelo painel da turma na área logada (`SIGAA.coletarReservas`).
 
 Os ids dos cursos estão na tabela `curso`. Para incluir cursos novos, salve a lista de cursos do SIGAA e rode `python -m extrator --cursos cursos.htm`.
 

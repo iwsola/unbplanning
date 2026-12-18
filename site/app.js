@@ -359,19 +359,28 @@ function reservaDaTurma(t) {
   const meus = rs.filter(minha);
   const reservadas = rs.reduce((n, r) => n + r.vagas, 0);
   const livres = t.vagas != null ? Math.max(0, t.vagas - reservadas) : null;
-  if (meus.length) return { tipo: 'meu', vagas: meus.reduce((n, r) => n + r.vagas, 0) };
-  const nomes = [...new Set(rs.map((r) => titulo(r.nome)))];
+  const nomesDe = (lista) => [...new Set(lista.map((r) => titulo(r.nome)))];
+  if (meus.length) {
+    const vagas = meus.reduce((n, r) => n + r.vagas, 0);
+    const outros = rs.filter((r) => !minha(r));
+    return { tipo: 'meu', vagas, outras: reservadas - vagas, nomesOutros: nomesDe(outros) };
+  }
+  const nomes = nomesDe(rs);
   return { tipo: livres ? 'parcial' : 'outros', nomes, reservadas, livres };
 }
 
 function avisoReserva(t) {
   const r = reservaDaTurma(t);
   if (!r) return null;
+  const lista = (n) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0]);
   if (r.tipo === 'meu') {
+    const qtd = `${r.vagas} ${r.vagas === 1 ? 'vaga' : 'vagas'}`;
+    // Poucas vagas para o seu curso e a maioria para outros: avisa junto.
+    const resto = r.outras > r.vagas ? ` As outras ${r.outras} reservadas são de ${lista(r.nomesOutros)}.` : '';
     return el('div', { class: 'reserva reserva-meu' }, icone('ok'),
-      `Vagas reservadas para seu curso! Aproveite! (${r.vagas} ${r.vagas === 1 ? 'vaga' : 'vagas'})`);
+      el('span', {}, `Vagas reservadas para seu curso! Aproveite! (${qtd})`, resto ? el('span', { class: 'reserva-resto' }, resto) : null));
   }
-  const para = r.nomes.length > 1 ? `${r.nomes.slice(0, -1).join(', ')} e ${r.nomes.at(-1)}` : r.nomes[0];
+  const para = lista(r.nomes);
   if (r.tipo === 'parcial') {
     return el('div', { class: 'reserva reserva-parcial' }, icone('pendente'),
       `${r.reservadas} das ${t.vagas} vagas são reservadas para ${para}. Sobram ${r.livres} para os demais cursos.`);

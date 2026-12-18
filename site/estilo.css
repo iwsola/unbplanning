@@ -571,6 +571,7 @@ a.botao-conta { text-decoration: none; padding: 5px 12px; }
 .reserva-meu { color: var(--ok); font-weight: 600; }
 .reserva-parcial { color: var(--alerta); }
 .reserva-outros { color: var(--erro); }
+.reserva-resto { color: var(--suave); font-weight: 500; }
 .etiqueta.etiqueta-feita { background: var(--chip-ok); color: var(--ok); border: 1px solid var(--chip-ok-borda); }
 .linha-feita { line-height: 1.4; }
 .botao-link { background: none; border: 0; padding: 0; color: var(--primaria); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

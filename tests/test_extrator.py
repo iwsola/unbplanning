@@ -158,3 +158,33 @@ def test_importar_reservas(tmp_path):
         {"curso": None, "nome": "CURSO QUE NÃO EXISTE", "vagas": 5},
     ]
     assert all("reservas" not in x for lista in turmas.values() for x in lista if x is not t)
+
+
+def test_importar_reservas_por_curso(tmp_path):
+    import json
+    from extrator.coleta import importar_json
+    from extrator.site import exportar_site
+    con = _banco_amostra(tmp_path)
+    horario = con.execute(
+        "SELECT horario FROM turma WHERE componente_codigo = 'CIC0002' AND codigo_turma = '01'").fetchone()[0]
+    dados = {"periodo": "2026.2", "coletado_em": "2026-12-18", "erros": [], "cursos_sem_turmas": [], "reservas": [
+        {"curso_codigo": "414599", "curso_nome": "CURSO DE CIÊNCIA DA COMPUTAÇÃO / CIC", "componente": "CIC0002",
+         "turma": "01", "horario": f"{horario} (10/08/2026 - 14/12/2026)", "vagas_reservadas": 30, "vagas_total": None},
+        {"curso_codigo": "999", "curso_nome": "CURSO DE OUTRA COISA / XYZ", "componente": "CIC0002",
+         "turma": "01", "horario": horario, "vagas_reservadas": 5, "vagas_total": None},
+        # horário diferente do código da turma: só entra se outra turma tiver esse horário
+        {"curso_codigo": "414599", "curso_nome": "X", "componente": "CIC0004", "turma": "10",
+         "horario": "7N12", "vagas_reservadas": 9, "vagas_total": None},
+    ]}
+    arq = tmp_path / "rc.json"
+    arq.write_text(json.dumps(dados), encoding="utf-8")
+    assert importar_json(con, arq)["reservas"] == 2
+    assert importar_json(con, arq)["reservas"] == 2  # retrato do semestre: não acumula
+    assert con.execute("SELECT count(*) FROM turma_reserva").fetchone()[0] == 2
+    exportar_site(con, tmp_path / "site")
+    turmas = json.loads((tmp_path / "site" / "turmas.json").read_text(encoding="utf-8"))
+    t = next(t for t in turmas["CIC0002"] if t["turma"] == "01")
+    assert t["reservas"] == [
+        {"curso": 414599, "nome": "CIÊNCIA DA COMPUTAÇÃO", "vagas": 30},
+        {"curso": None, "nome": "OUTRA COISA", "vagas": 5},
+    ]

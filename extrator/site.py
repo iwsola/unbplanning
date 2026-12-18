@@ -72,6 +72,19 @@ def exportar_site(con: sqlite3.Connection, destino: str | pathlib.Path) -> dict[
     return {"cursos": len(cursos), "curriculos": n_curr}
 
 
+def _nome_curso(con: sqlite3.Connection, cid: int | None, bruto: str) -> str:
+    """Nome curto do curso para o aviso de reserva; com turno quando há cursos de mesmo nome."""
+    if cid is not None:
+        row = con.execute("SELECT nome, turno, sede FROM curso WHERE id = ?", (cid,)).fetchone()
+        if row:
+            nome, turno, sede = row
+            mesmos = con.execute("SELECT count(*) FROM curso WHERE nome = ?", (nome,)).fetchone()[0]
+            extra = [x.lower() for x in (turno, sede if sede and sede != "BRASÍLIA" else None) if x and mesmos > 1]
+            return f"{nome} ({', '.join(extra)})" if extra else nome
+    bruto = re.sub(r"\s*\[\d+\]$", "", bruto)
+    return re.sub(r"^CURSO DE\s+", "", bruto.split("/")[0]).strip(" -")
+
+
 def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, list[dict]]:
     if not codigos or ano is None:
         return {}
@@ -90,10 +103,10 @@ def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, 
             "local": t["local"], "vagas": t["vagas_ofertadas"], "ocupadas": t["vagas_ocupadas"],
         }
         reservas = [
-            {"curso": cid, "nome": nome.split("/")[0].strip(), "vagas": vagas}
+            {"curso": cid, "nome": _nome_curso(con, cid, nome), "vagas": vagas}
             for nome, cid, vagas in con.execute(
                 "SELECT curso_nome, curso_id, vagas FROM turma_reserva WHERE turma_id = ? AND vagas > 0 "
-                "ORDER BY curso_nome", (t["id"],))
+                "ORDER BY vagas DESC, curso_nome", (t["id"],))
         ]
         if reservas:
             item["reservas"] = reservas
