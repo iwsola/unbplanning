@@ -213,6 +213,44 @@ def _achar_turma(con: sqlite3.Connection, comp: str, turma: str, ano: int, per: 
     return row[0] if row else None
 
 
+def _turma_da_reserva(con: sqlite3.Connection, r: dict, ano: int, per: int) -> int | None:
+    """Cria a turma que só aparece na página Turmas do curso.
+
+    A lista pública geral de turmas (turmas/listar.jsf) não mostra algumas turmas que a página
+    de cada curso mostra com vagas reservadas. Sem a turma no banco, a reserva se perderia.
+    Só cria quando o código da turma ainda não existe e a disciplina já é conhecida; vagas e
+    local ficam vazios até uma coleta da lista geral trazer a turma."""
+    comp, turma = r["componente"], str(r["turma"])
+    if con.execute(
+        "SELECT 1 FROM turma WHERE componente_codigo = ? AND ano = ? AND periodo = ? AND codigo_turma = ?",
+        (comp, ano, per, turma),
+    ).fetchone() or not con.execute("SELECT 1 FROM componente WHERE codigo = ?", (comp,)).fetchone():
+        return None
+    bruto = r.get("horario") or ""
+    horario = re.sub(r"\s*\(.*?\)", "", bruto).strip()
+    if not horario:
+        return None
+    datas = re.search(r"(\d{2}/\d{2}/\d{4}) - (\d{2}/\d{2}/\d{4})", bruto)
+    # texto_original: "2027.1 03 NOME DO DOCENTE 15 35T45 (15/03/2027 - 16/07/2027)"
+    m = re.match(r"^\d{4}\.\d\s+\S+\s+(.*?)\s+\d+\s+[2-7]+[MTN]", r.get("texto_original") or "")
+    dep = con.execute(
+        "SELECT departamento_id FROM turma WHERE componente_codigo = ? AND departamento_id IS NOT NULL "
+        "ORDER BY ano DESC, periodo DESC LIMIT 1", (comp,),
+    ).fetchone()
+    cur = con.execute(
+        "INSERT INTO turma (componente_codigo, departamento_id, ano, periodo, codigo_turma, docente, horario, "
+        "inicio, fim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        (comp, dep[0] if dep else None, ano, per, turma, m.group(1) if m else None, horario,
+         _data(datas.group(1)) if datas else None, _data(datas.group(2)) if datas else None),
+    )
+    tid = cur.fetchone()[0]
+    con.executemany(
+        "INSERT INTO turma_horario (turma_id, dia, turno, aula) VALUES (?, ?, ?, ?)",
+        [(tid, d, tn, a) for d, tn, a in expandir_horario(horario)],
+    )
+    return tid
+
+
 def importar_reservas_por_curso(con: sqlite3.Connection, dados: dict) -> int:
     """Formato da coleta pelas páginas públicas dos cursos (Ensino > Turmas):
     {periodo: "2027.1", reservas: [{curso_codigo, curso_nome, componente, turma, horario, vagas_reservadas}]}.
@@ -232,7 +270,9 @@ def importar_reservas_por_curso(con: sqlite3.Connection, dados: dict) -> int:
                 continue
             tid = _achar_turma(con, r["componente"], str(r["turma"]), ano, per, r.get("horario"))
             if tid is None:
-                continue
+                tid = _turma_da_reserva(con, r, ano, per)
+                if tid is None:
+                    continue
             cid = int(r["curso_codigo"]) if str(r.get("curso_codigo", "")).isdigit() else None
             # O id entra no nome para dois cursos de mesmo nome (ex.: diurno e noturno) não se misturarem.
             nome = f"{r.get('curso_nome') or '?'} [{cid}]" if cid else (r.get("curso_nome") or "?")
