@@ -12,7 +12,7 @@ Escolha o curso e o currículo, veja as obrigatórias sugeridas para o seu semes
 compare as turmas ofertadas e salve quantos planos quiser.<br>
 Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
 
-**🔗 [unbplanning.vercel.app](https://unbplanning.vercel.app)**
+**[unbplanning.vercel.app](https://unbplanning.vercel.app)**
 
 ![HTML](https://img.shields.io/badge/HTML-puro-E34F26?logo=html5&logoColor=white)
 ![CSS](https://img.shields.io/badge/CSS-variáveis-1572B6?logo=css3&logoColor=white)

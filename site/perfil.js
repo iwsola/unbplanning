@@ -202,7 +202,7 @@ function renderFeitas() {
   $('resumo-perfil').textContent = !perfil.feitas.length
     ? 'Nenhuma matéria marcada ainda. Se você é calouro, é só continuar.'
     : sug ? `Pelo que você marcou, a próxima obrigatória pendente é do ${sug}º semestre.`
-      : 'Você marcou todas as obrigatórias do currículo. 🎉';
+      : 'Você marcou todas as obrigatórias do currículo. Parabéns!';
 }
 
 // Optativas do currículo: lista com filtro e a carga horária optativa já cumprida.

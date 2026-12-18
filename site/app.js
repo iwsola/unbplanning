@@ -244,7 +244,7 @@ function renderLista() {
 function faixaPerfil(feitasOcultas) {
   const caixa = el('div', {}, faixaPerfilConteudo(feitasOcultas));
   if (!(estado.dados?.componentes || []).some((c) => c.requisitos_ok)) {
-    caixa.append(el('p', { class: 'aviso-construcao' }, '🚧 A conferência de pré-requisitos e as equivalências estão em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno!'));
+    caixa.append(el('p', { class: 'aviso-construcao' }, 'A conferência de pré-requisitos e as equivalências estão em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno!'));
   }
   return caixa;
 }
@@ -252,7 +252,7 @@ function faixaPerfilConteudo(feitasOcultas) {
   const p = carregarPerfil();
   if (!p) {
     return el('div', { class: 'faixa-perfil' },
-      el('span', {}, '🎓 Marque as matérias que você já fez para o site conferir os pré-requisitos.'),
+      el('span', {}, 'Marque as matérias que você já fez para o site conferir os pré-requisitos.'),
       el('a', { class: 'botao-secundario botao-pequeno', href: 'perfil.html' }, 'Marcar matérias feitas'));
   }
   const n = feitasOcultas.length;
@@ -285,7 +285,7 @@ function cartao(c, removivel = false) {
   const req = el('div', { class: 'requisitos' });
   if (!c.requisitos_ok) {
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos e equivalências:'), ' ',
-      el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, '🚧 Em construção, desculpe o transtorno'));
+      el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, 'Em construção, desculpe o transtorno'));
   } else {
     const arvore = analisarExpressao(c.pre);
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',
@@ -336,8 +336,8 @@ function statusRequisitos(c) {
   if (r.pre !== false && r.co !== false) return el('div', { class: 'status-req ok' }, '✓ Você tem os pré-requisitos');
   const lista = r.faltam.join(', ');
   return r.pre === false
-    ? el('div', { class: 'status-req falta' }, `⚠ Falta pré-requisito: ${lista}`)
-    : el('div', { class: 'status-req alerta' }, `⚠ Co-requisito: curse junto neste semestre (${lista})`);
+    ? el('div', { class: 'status-req falta' }, `Falta pré-requisito: ${lista}`)
+    : el('div', { class: 'status-req alerta' }, `Co-requisito: curse junto neste semestre (${lista})`);
 }
 
 // ---------- Busca de optativas por horário ----------
@@ -437,7 +437,7 @@ function renderOptativas(lista, opts) {
       el('span', { class: 'nome' }, titulo(c.nome),
         porHorario && !t && boas.length ? el('small', { class: 'horarios-opt' }, boas.slice(0, 3).map((x) => `T${x.turma}: ${descreverHorario(x.horario)}`).join(' · ') + (boas.length > 3 ? ` · +${boas.length - 3}` : '')) : null),
       el('span', { class: 'meta' }, [c.ch ? `${c.ch}h` : null,
-        temPerfil() && jaFez(c.codigo) ? '✓ feita' : temPerfil() && requisitosDe(c).pre === false ? '⚠ falta pré-requisito' : null,
+        temPerfil() && jaFez(c.codigo) ? '✓ feita' : temPerfil() && requisitosDe(c).pre === false ? 'falta pré-requisito' : null,
         meta].filter(Boolean).join(' · ')))));
   }
   lista.append(ul);

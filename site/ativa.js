@@ -252,7 +252,7 @@ function alertas(lista) {
     else if (r.status === 'atencao') itens.push(['alerta', `${nome}: já usou ${Math.round((r.faltasH / r.limite) * 100)}% das faltas. Restam ${plural(r.podeFaltar, 'falta', 'faltas')}.`]);
   }
   if (!itens.length) return el('p', { class: 'alerta-ok', role: 'status' }, '✓ Todas as disciplinas com frequência em dia.');
-  return el('ul', { class: 'alertas', role: 'alert' }, itens.map(([tipo, t]) => el('li', { class: tipo }, el('span', { 'aria-hidden': 'true' }, tipo === 'erro' ? '⚠️ ' : '⏰ '), t)));
+  return el('ul', { class: 'alertas', role: 'alert' }, itens.map(([tipo, t]) => el('li', { class: tipo }, t)));
 }
 
 function resumo(lista, cal, dia) {

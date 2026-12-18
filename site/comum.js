@@ -236,8 +236,7 @@ function configurarTema() {
   const sistema = matchMedia('(prefers-color-scheme: dark)');
   const rotulo = () => {
     const escuro = document.documentElement.dataset.tema === 'escuro';
-    botao.replaceChildren(el('span', { 'aria-hidden': 'true' }, escuro ? '☀️' : '🌙'),
-      el('span', { class: 'tema-texto' }, escuro ? ' Modo claro' : ' Modo escuro'));
+    botao.replaceChildren(el('span', { class: 'tema-texto' }, escuro ? 'Modo claro' : 'Modo escuro'));
     botao.title = escuro ? 'Modo claro' : 'Modo escuro';
   };
   botao.addEventListener('click', () => {
