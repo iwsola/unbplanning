@@ -52,7 +52,7 @@ function conflitos(turma, codigoProprio) {
 }
 
 // ---------- Expressão de requisitos (analisarExpressao fica em comum.js) ----------
-// neutro: equivalências (não falta nada; só marca com ✓ a que você já fez).
+// neutro: equivalências (não falta nada; só marca a que você já fez).
 function renderExpressao(no, comp, pai, neutro = false) {
   if (!no) return null;
   if (no.codigo) return chipRequisito(no.codigo, neutro);
@@ -81,8 +81,8 @@ function chipRequisito(codigo, neutro = false) {
     else { classe += ' alerta'; dica = `${c.semestre}º semestre do fluxo`; }
   }
   return el('span', { class: classe, title: dica || null },
-    neutro ? (estado.feitas.has(codigo) ? el('span', { class: 'marca-chip' }, '✓ ') : null)
-      : temPerfil() ? el('span', { class: 'marca-chip', 'aria-label': dica }, jaFez(codigo) ? '✓ ' : estado.escolhidas[codigo] ? '' : '✗ ') : null,
+    neutro ? (estado.feitas.has(codigo) ? icone('ok', 'Você já fez') : null)
+      : temPerfil() ? (jaFez(codigo) ? icone('ok', dica) : estado.escolhidas[codigo] ? icone('pendente', dica) : icone('falta', dica)) : null,
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
@@ -244,7 +244,7 @@ function renderLista() {
 function faixaPerfil(feitasOcultas) {
   const caixa = el('div', {}, faixaPerfilConteudo(feitasOcultas));
   if (!(estado.dados?.componentes || []).some((c) => c.requisitos_ok)) {
-    caixa.append(el('p', { class: 'aviso-construcao' }, 'A conferência de pré-requisitos e as equivalências estão em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno!'));
+    caixa.append(el('p', { class: 'aviso-construcao' }, icone('pendente'), 'A conferência de pré-requisitos e as equivalências estão em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno!'));
   }
   return caixa;
 }
@@ -276,7 +276,7 @@ function cartao(c, removivel = false) {
   const cab = el('div', { class: 'cartao-topo' },
     el('div', {},
       el('div', { class: 'codigo' }, c.codigo, el('span', { class: 'etiqueta' }, tipo), c.ch ? el('span', { class: 'etiqueta' }, `${c.ch}h`) : null,
-        feita ? el('span', { class: 'etiqueta etiqueta-feita' }, estado.feitas.has(c.codigo) ? '✓ Você já fez' : '✓ Feita por equivalência') : null),
+        feita ? el('span', { class: 'etiqueta etiqueta-feita' }, icone('ok'), estado.feitas.has(c.codigo) ? 'Você já fez' : 'Feita por equivalência') : null),
       el('h4', {}, titulo(c.nome))),
     removivel && !escolhida ? el('button', { class: 'x', title: 'Remover da lista', 'aria-label': 'Remover', onclick: () => {
       estado.extras = estado.extras.filter((x) => x !== c.codigo); salvar(); renderLista();
@@ -285,7 +285,7 @@ function cartao(c, removivel = false) {
   const req = el('div', { class: 'requisitos' });
   if (!c.requisitos_ok) {
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos e equivalências:'), ' ',
-      el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, 'Em construção, desculpe o transtorno'));
+      el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, icone('pendente'), 'Em construção, desculpe o transtorno'));
   } else {
     const arvore = analisarExpressao(c.pre);
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',
@@ -333,11 +333,11 @@ function cartao(c, removivel = false) {
 
 function statusRequisitos(c) {
   const r = requisitosDe(c);
-  if (r.pre !== false && r.co !== false) return el('div', { class: 'status-req ok' }, '✓ Você tem os pré-requisitos');
+  if (r.pre !== false && r.co !== false) return el('div', { class: 'status-req ok' }, icone('ok'), 'Você tem os pré-requisitos');
   const lista = r.faltam.join(', ');
   return r.pre === false
-    ? el('div', { class: 'status-req falta' }, `Falta pré-requisito: ${lista}`)
-    : el('div', { class: 'status-req alerta' }, `Co-requisito: curse junto neste semestre (${lista})`);
+    ? el('div', { class: 'status-req falta' }, icone('falta'), `Falta pré-requisito: ${lista}`)
+    : el('div', { class: 'status-req alerta' }, icone('pendente'), `Co-requisito: curse junto neste semestre (${lista})`);
 }
 
 // ---------- Busca de optativas por horário ----------
@@ -436,9 +436,11 @@ function renderOptativas(lista, opts) {
       el('span', { class: 'cod' }, c.codigo),
       el('span', { class: 'nome' }, titulo(c.nome),
         porHorario && !t && boas.length ? el('small', { class: 'horarios-opt' }, boas.slice(0, 3).map((x) => `T${x.turma}: ${descreverHorario(x.horario)}`).join(' · ') + (boas.length > 3 ? ` · +${boas.length - 3}` : '')) : null),
-      el('span', { class: 'meta' }, [c.ch ? `${c.ch}h` : null,
-        temPerfil() && jaFez(c.codigo) ? '✓ feita' : temPerfil() && requisitosDe(c).pre === false ? 'falta pré-requisito' : null,
-        meta].filter(Boolean).join(' · ')))));
+      el('span', { class: 'meta' },
+        temPerfil() && jaFez(c.codigo) ? icone('ok', 'Feita') : temPerfil() && requisitosDe(c).pre === false ? icone('falta', 'Falta pré-requisito') : null,
+        [c.ch ? `${c.ch}h` : null,
+          temPerfil() && jaFez(c.codigo) ? 'feita' : temPerfil() && requisitosDe(c).pre === false ? 'falta pré-requisito' : null,
+          meta].filter(Boolean).join(' · ')))));
   }
   lista.append(ul);
 }
@@ -565,7 +567,7 @@ function renderGrade() {
     lista.append(el('li', { style: `--cor:${corDe(cod)}` },
       el('span', { class: 'bolinha' }),
       el('span', {}, el('b', {}, cod), ` ${titulo(c?.nome || '')} · T${t.turma}`,
-        r?.pre === false ? el('small', { class: 'aviso' }, ` · falta ${r.faltam.join(', ')}`) : null),
+        r?.pre === false ? el('small', { class: 'aviso' }, ' · ', icone('falta'), `falta ${r.faltam.join(', ')}`) : null),
       el('button', { class: 'x', title: 'Tirar da grade', 'aria-label': 'Tirar da grade', onclick: () => {
         delete estado.escolhidas[cod]; salvar(); renderTudo();
       } }, '×')));
@@ -929,7 +931,7 @@ function configurarBusca() {
       ul.append(el('li', {}, el('button', { type: 'button', onclick: () => {
         inp.value = ''; fechar(); abrirDestaque(c.codigo);
       } }, el('b', {}, c.codigo), ` ${titulo(c.nome)}`,
-      el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${c.turmas.length ? `${c.turmas.length} turma(s)` : 'sem turma'}${jaFez(c.codigo) ? ' · ✓ feita' : ''}`))));
+      el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${c.turmas.length ? `${c.turmas.length} turma(s)` : 'sem turma'}${jaFez(c.codigo) ? ' · feita' : ''}`), jaFez(c.codigo) ? icone('ok', 'Feita') : null)));
     }
     ul.hidden = false;
   });

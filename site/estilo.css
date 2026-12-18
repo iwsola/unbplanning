@@ -552,3 +552,8 @@ a.botao-link { display: inline; }
   .topo .conta:not([hidden]) { order: 3; flex-basis: 100%; margin-left: 0; justify-content: flex-end; }
   .topo .conta-texto { display: inline; }
 }
+/* Ícones PNG de situação (concluído / atenção / pendente). */
+.icone { width: 1em; height: 1em; vertical-align: -0.15em; margin-right: .3em; flex: none; }
+.chip .icone { width: .95em; height: .95em; }
+.equivalentes .icone { margin: 0 0 0 .2em; }
+.sugestoes .icone { margin-left: .3em; }

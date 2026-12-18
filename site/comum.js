@@ -289,6 +289,12 @@ function gravarPerfil(p, { silencioso = false } = {}) {
 }
 const materiasFeitas = () => new Set(carregarPerfil()?.feitas || []);
 
+// Ícones de situação (PNG em img/): 'ok' concluído, 'pendente' atenção, 'falta' pendência.
+const ROTULO_ICONE = { ok: 'Concluído', pendente: 'Atenção', falta: 'Pendente' };
+function icone(tipo, rotulo = ROTULO_ICONE[tipo]) {
+  return el('img', { class: 'icone', src: `img/icone-${tipo}.png`, alt: rotulo || '', width: 16, height: 16 });
+}
+
 // ---------- Pré-requisitos ----------
 // Expressão do SIGAA: "( ( CIC0004 E MAT0025 ) OU ( CIC0007 ) )".
 function analisarExpressao(expr) {

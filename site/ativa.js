@@ -251,8 +251,8 @@ function alertas(lista) {
     else if (r.status === 'limite') itens.push(['erro', `${nome}: mais uma falta e você reprova por frequência.`]);
     else if (r.status === 'atencao') itens.push(['alerta', `${nome}: já usou ${Math.round((r.faltasH / r.limite) * 100)}% das faltas. Restam ${plural(r.podeFaltar, 'falta', 'faltas')}.`]);
   }
-  if (!itens.length) return el('p', { class: 'alerta-ok', role: 'status' }, '✓ Todas as disciplinas com frequência em dia.');
-  return el('ul', { class: 'alertas', role: 'alert' }, itens.map(([tipo, t]) => el('li', { class: tipo }, t)));
+  if (!itens.length) return el('p', { class: 'alerta-ok', role: 'status' }, icone('ok'), 'Todas as disciplinas com frequência em dia.');
+  return el('ul', { class: 'alertas', role: 'alert' }, itens.map(([tipo, t]) => el('li', { class: tipo }, icone(tipo === 'erro' ? 'falta' : 'pendente'), t)));
 }
 
 function resumo(lista, cal, dia) {

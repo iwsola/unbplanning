@@ -133,7 +133,7 @@ function linhaFeita(c, feitas, cs) {
   const nomeDe = (x) => cs[x]?.nome || dados.outros?.[x];
   const equivalentes = eqs.length ? el('span', { class: 'equivalentes' }, ' · equivale a ',
     eqs.flatMap((x, i) => [i ? (i === eqs.length - 1 ? ' ou ' : ', ') : '',
-      el('span', { class: feitas.has(x) ? 'eq-feita' : null, title: nomeDe(x) ? titulo(nomeDe(x)) : null }, x, feitas.has(x) ? ' ✓' : '')])) : null;
+      el('span', { class: feitas.has(x) ? 'eq-feita' : null, title: nomeDe(x) ? titulo(nomeDe(x)) : null }, x, feitas.has(x) ? icone('ok', 'Você já fez') : null)])) : null;
   const id = `f-${c.codigo}`;
   return el('li', { class: `item-feita${marcada || porEquivalencia ? ' feita' : ''}` },
     el('input', { type: 'checkbox', id, checked: marcada || porEquivalencia, disabled: porEquivalencia,
