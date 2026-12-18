@@ -363,6 +363,23 @@ function avaliarExpressao(no, ok) {
   if (no.codigo) return ok(no.codigo);
   return no.op === 'ou' ? no.filhos.some((f) => avaliarExpressao(f, ok)) : no.filhos.every((f) => avaliarExpressao(f, ok));
 }
+// O menor conjunto de disciplinas que ainda falta para cumprir a expressão:
+// num OU vale o caminho com menos pendências; num E somam-se todas.
+// outros: true quando havia mais de um caminho possível.
+// custo(codigo): peso de cada pendência; disciplinas de fora do currículo pesam
+// mais, para preferir o caminho que a pessoa faria no próprio curso.
+function faltando(no, ok, custo = () => 1) {
+  if (!no) return { faltam: [], outros: false };
+  if (no.codigo) return { faltam: ok(no.codigo) ? [] : [no.codigo], outros: false };
+  const partes = no.filhos.map((f) => faltando(f, ok, custo));
+  const peso = (p) => p.faltam.reduce((t, x) => t + custo(x), 0);
+  if (no.op === 'ou') {
+    const melhor = partes.reduce((a, b) => (peso(b) < peso(a) ? b : a));
+    return { faltam: melhor.faltam, outros: true };
+  }
+  return { faltam: [...new Set(partes.flatMap((p) => p.faltam))], outros: partes.some((p) => p.outros) };
+}
+
 // Situação dos requisitos de uma disciplina.
 // → {coletado, pre: true/false/null, co: true/false/null, faltam: [códigos que resolveriam]}
 function situacaoRequisitos(c, feitas, comps = {}, naGrade = new Set()) {
@@ -372,9 +389,12 @@ function situacaoRequisitos(c, feitas, comps = {}, naGrade = new Set()) {
   const okCo = (x) => okPre(x) || naGrade.has(x);
   const preOk = pre ? avaliarExpressao(pre, okPre) : null;
   const coOk = co ? avaliarExpressao(co, okCo) : null;
-  const faltam = [
-    ...(preOk === false ? codigosDaExpressao(pre).filter((x) => !okPre(x)) : []),
-    ...(coOk === false ? codigosDaExpressao(co).filter((x) => !okCo(x)) : []),
-  ];
-  return { coletado: true, pre: preOk, co: coOk, faltam: [...new Set(faltam)] };
+  const custo = (x) => (comps[x] ? 1 : 10);
+  const fp = preOk === false ? faltando(pre, okPre, custo) : { faltam: [], outros: false };
+  const fc = coOk === false ? faltando(co, okCo, custo) : { faltam: [], outros: false };
+  return {
+    coletado: true, pre: preOk, co: coOk,
+    faltamPre: fp.faltam, faltamCo: fc.faltam, outrosCaminhos: fp.outros || fc.outros,
+    faltam: [...new Set([...fp.faltam, ...fc.faltam])],
+  };
 }
