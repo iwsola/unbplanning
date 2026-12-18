@@ -58,6 +58,8 @@ button { font: inherit; cursor: pointer; }
 .tema { margin-left: auto; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); border-radius: 999px; padding: 6px 12px; font-size: .85rem; }
 .topo h1 { margin: 0; font-size: 1.5rem; }
 .topo h1 span { color: var(--primaria); }
+.topo h1 { line-height: 1.1; letter-spacing: -.01em; }
+.marca-sub { display: block; font-size: .78rem; font-weight: 500; letter-spacing: .01em; color: var(--suave); margin-top: 2px; }
 .periodo { margin: 0; color: var(--suave); }
 
 .filtros { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 12px 24px; align-items: end; }
@@ -179,7 +181,9 @@ h2 { font-size: 1.1rem; margin: 0; }
 .hero-veu { background: linear-gradient(90deg, rgba(0, 20, 45, .88) 0%, rgba(0, 20, 45, .62) 45%, rgba(0, 20, 45, .25) 100%), linear-gradient(0deg, rgba(0, 0, 0, .45), transparent 40%); }
 .topo-hero { position: relative; z-index: 1; padding: 20px clamp(20px, 5vw, 64px); }
 .topo-hero .tema { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .3); backdrop-filter: blur(6px); }
-.marca-nome { font-weight: 700; font-size: 1.1rem; letter-spacing: .01em; }
+.marca-nome { font-weight: 800; font-size: 1.3rem; line-height: 1.1; letter-spacing: -.01em; }
+.marca-nome span { color: #9dbcff; }
+.marca-nome .marca-sub { font-size: .8rem; color: rgba(255, 255, 255, .78); }
 .hero-conteudo { position: relative; z-index: 1; margin: auto 0; padding: 32px clamp(20px, 5vw, 64px) 96px; max-width: 760px; }
 .hero-selo { display: inline-block; margin: 0 0 18px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .25); font-size: .8rem; letter-spacing: .03em; backdrop-filter: blur(6px); }
 .hero-titulo { font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.08; margin: 0 0 18px; font-weight: 750; letter-spacing: -.02em; }
@@ -329,6 +333,7 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 @media (max-width: 640px) {
   .topo { padding: 12px 16px 4px; gap: 10px; flex-wrap: nowrap; }
   .topo h1 { font-size: 1.15rem; white-space: nowrap; }
+  .marca-sub { font-size: .7rem; }
   .logo { height: 36px; width: 36px; }
   .periodo { display: none; }
   .tema { padding: 8px 10px; }
