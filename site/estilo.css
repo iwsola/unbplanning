@@ -370,3 +370,102 @@ button.botao-conta { padding: 6px 14px; }
    <style> inline que a CSP bloqueia. O botão de verdade é o iframe: o resto fica oculto. */
 /* Reserva caso o CSS do Google não carregue: o "G" do rascunho nunca fica gigante. */
 .slot-google svg { max-width: 20px; max-height: 20px; }
+
+/* ---------- Grade ativa e controle de faltas ---------- */
+.ativa { max-width: 1240px; margin: 0 auto; padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+.ativa h2 { margin: 0; }
+.ativa-vazia { max-width: 620px; margin: 24px auto; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.ativa-vazia .lista-grades { width: 100%; }
+.ativa-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.ativa-topo > div:first-child { flex: 1; min-width: 260px; }
+.ativa-titulo { font-size: 1.7rem; margin: 2px 0 8px !important; }
+.ativa-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ativa-acoes .botao-secundario { margin: 0; }
+.trocar { display: flex; gap: 8px; align-items: center; }
+.trocar-ativa { font: inherit; font-size: .85rem; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px; background: var(--campo); color: var(--texto); }
+.semestre { max-width: 560px; }
+.semestre p { margin: 6px 0 0; }
+.barra { height: 8px; border-radius: 999px; background: var(--realce); overflow: hidden; }
+.barra > span { display: block; height: 100%; border-radius: inherit; background: var(--primaria); transition: width .3s; }
+.aviso-calendario { margin: 0; font-size: .85rem; padding: 8px 12px; border-radius: 8px; background: var(--chip-alerta); border: 1px solid var(--chip-alerta-borda); }
+.alertas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.alertas li { padding: 10px 14px; border-radius: 10px; font-size: .9rem; font-weight: 500; border: 1px solid; }
+.alertas li.erro { background: var(--choque); border-color: var(--erro); color: var(--texto); }
+.alertas li.alerta { background: var(--chip-alerta); border-color: var(--chip-alerta-borda); }
+.alerta-ok { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--chip-ok); border: 1px solid var(--chip-ok-borda); font-size: .9rem; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.tile strong { font-size: 1.8rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile span { font-size: .82rem; color: var(--suave); }
+.tile.ok strong { color: var(--ok); }
+.tile.alerta strong { color: var(--alerta); }
+.tile.erro strong { color: var(--erro); }
+.ativa-subtitulo { font-size: 1.05rem; margin: 0 0 8px !important; }
+.hoje { background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); padding: 14px; }
+.hoje-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hoje-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borda); border-left: 4px solid var(--cor); border-radius: 8px; }
+.hoje-lista .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hoje-lista small { color: var(--suave); }
+.botao-falta { flex: none; border: 1px solid var(--erro); color: var(--erro); background: var(--campo); border-radius: 6px; padding: 6px 12px; font-size: .85rem; font-weight: 600; }
+.botao-falta.marcada { background: var(--erro); color: #fff; }
+.ativa-colunas { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.ativa-cartoes { display: flex; flex-direction: column; gap: 12px; }
+.ativa-semana h2 { font-size: 1.05rem; margin-bottom: 10px; }
+.cartao-falta { border-left-color: var(--cor); display: flex; flex-direction: column; gap: 10px; }
+.cartao-falta h4 { margin: 2px 0; }
+.selo-status { flex: none; align-self: flex-start; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; border: 1px solid; white-space: nowrap; }
+.selo-status.ok { color: var(--ok); background: var(--chip-ok); border-color: var(--chip-ok-borda); }
+.selo-status.atencao { color: var(--alerta); background: var(--chip-alerta); border-color: var(--chip-alerta-borda); }
+.selo-status.limite, .selo-status.reprovado { color: #fff; background: var(--erro); border-color: var(--erro); }
+.contador { display: flex; gap: 16px; align-items: center; }
+.contador-numero { display: flex; flex-direction: column; align-items: center; min-width: 92px; }
+.contador-numero strong { font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.contador-numero span { font-size: .75rem; color: var(--suave); text-align: center; }
+.status-ok .contador-numero strong { color: var(--ok); }
+.status-atencao .contador-numero strong { color: var(--alerta); }
+.status-limite .contador-numero strong, .status-reprovado .contador-numero strong { color: var(--erro); }
+.contador-barra { flex: 1; min-width: 0; }
+.contador-barra p { margin: 4px 0 0; }
+.barra-faltas { height: 10px; }
+.barra-faltas > span { background: var(--ok); }
+.status-atencao .barra-faltas > span { background: var(--alerta); }
+.status-limite .barra-faltas > span, .status-reprovado .barra-faltas > span { background: var(--erro); }
+.calendario-aulas summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--primaria); }
+.meses { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.mes h5 { margin: 0 0 4px; font-size: .78rem; text-transform: capitalize; color: var(--suave); }
+.dias { display: flex; flex-wrap: wrap; gap: 4px; }
+.dia { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 42px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); padding: 0; line-height: 1.1; }
+.dia .dia-num { font-weight: 700; font-size: .9rem; }
+.dia .dia-sem { font-size: .65rem; color: var(--suave); }
+.dia:hover:not(:disabled) { border-color: var(--primaria); }
+.dia.passou { background: var(--realce); }
+.dia.longa { border-width: 2px; }
+.dia.hoje { outline: 2px solid var(--primaria); outline-offset: 1px; }
+.dia.falta { background: var(--erro); border-color: var(--erro); color: #fff; }
+.dia.falta .dia-sem { color: rgba(255, 255, 255, .85); }
+.dia.planejada { background: var(--campo); color: var(--erro); border-style: dashed; border-width: 2px; }
+.dia.planejada .dia-sem { color: var(--erro); }
+.dia.feriado { text-decoration: line-through; opacity: .55; cursor: not-allowed; background: var(--chip-alerta); }
+.dia.encerrada { opacity: .35; cursor: not-allowed; }
+.dia.mini { width: 14px; height: 14px; display: inline-block; vertical-align: middle; border-radius: 4px; }
+.legenda { margin: 8px 0 0; line-height: 1.8; }
+.encerrar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borda); }
+.encerrar input { font: inherit; font-size: .85rem; padding: 4px 6px; border: 1px solid var(--borda); border-radius: 6px; background: var(--campo); color: var(--texto); }
+.encerrar .botao-secundario { margin: 0; }
+.selo-ativa { display: inline-block; margin-left: 6px; font-size: .7rem; font-weight: 700; color: #fff; background: var(--ok); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+.lista-grades .botao-link { font-size: .8rem; color: var(--primaria); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.lista-grades button.botao-ativar.confirmar, .ativa-vazia button.botao-ativar.confirmar { background: var(--ok); border-color: var(--ok); color: #fff; }
+.lista-grades button:disabled { opacity: .5; cursor: not-allowed; }
+a.botao-conta { text-decoration: none; padding: 5px 12px; }
+@media (max-width: 1000px) { .ativa-colunas { grid-template-columns: minmax(0, 1fr); } .ativa-semana { position: static; } }
+@media (max-width: 640px) {
+  .ativa { padding: 8px 14px 24px; }
+  .contador { flex-direction: column; align-items: stretch; gap: 8px; }
+  .contador-numero { flex-direction: row; gap: 8px; align-items: baseline; }
+  .dia { width: 40px; height: 40px; }
+}
+@media (max-width: 640px) {
+  .hoje-lista li { flex-wrap: wrap; }
+  .hoje-lista .info { flex-basis: calc(100% - 24px); }
+  .botao-falta { margin-left: 20px; }
+}
