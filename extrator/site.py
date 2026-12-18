@@ -85,10 +85,19 @@ def _turmas(con: sqlite3.Connection, codigos: list[str], ano, per) -> dict[str, 
             continue
         aulas = [f"{d}{tn}{a}" for d, tn, a in con.execute(
             "SELECT dia, turno, aula FROM turma_horario WHERE turma_id = ? ORDER BY dia, turno, aula", (t["id"],))]
-        saida.setdefault(t["componente_codigo"], []).append({
+        item = {
             "turma": t["codigo_turma"], "docente": t["docente"], "horario": t["horario"], "aulas": aulas,
             "local": t["local"], "vagas": t["vagas_ofertadas"], "ocupadas": t["vagas_ocupadas"],
-        })
+        }
+        reservas = [
+            {"curso": cid, "nome": nome.split("/")[0].strip(), "vagas": vagas}
+            for nome, cid, vagas in con.execute(
+                "SELECT curso_nome, curso_id, vagas FROM turma_reserva WHERE turma_id = ? AND vagas > 0 "
+                "ORDER BY curso_nome", (t["id"],))
+        ]
+        if reservas:
+            item["reservas"] = reservas
+        saida.setdefault(t["componente_codigo"], []).append(item)
     return saida
 
 

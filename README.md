@@ -164,12 +164,15 @@ Todas as coletas rodam no console do navegador, numa aba do SIGAA.
 | Turmas de um semestre | `/sigaa/public/turmas/listar.jsf` | `await SIGAA.coletar({ deptos: 'graduacao', ano: 2027, periodo: 1 })` |
 | Currículos de cursos | `/sigaa/public/turmas/listar.jsf` | `await SIGAA.coletar({ cursos: [414599, 414610], soAtivos: false, deptos: [] })` |
 | Pré-requisitos | `/sigaa/public/componentes/busca_componentes.jsf` | `await SIGAA.coletarRequisitos([...])`, com a lista de `python -m extrator --listar-codigos` |
+| Vagas reservadas por curso (logado) | Portal do Discente, numa tela com turmas (Realizar Matrícula, Matrícula Extraordinária, Plano de Matrícula) | `await SIGAA.coletarReservas(SIGAA.idsDaPagina())` |
 
 Depois:
 
 ```bash
 python -m extrator --json ~/Downloads/sigaa-2027-1.json --site site/dados
 ```
+
+As reservas não aparecem na lista pública de turmas: só no painel "Informações da Turma" do Portal do Discente (`/sigaa/graduacao/turma/view_painel.jsf?id=<id da turma>`), e os ids das turmas só aparecem nas telas da área logada. O importador liga cada reserva ao curso pela matriz curricular (tabela `curriculo`), e o site mostra em cada turma se as vagas são reservadas para o curso escolhido ou para outros. O formato da tabela de reservas foi deduzido de uma turma sem reservas: confira `celulas` no JSON da primeira coleta com reservas.
 
 Os ids dos cursos estão na tabela `curso`. Para incluir cursos novos, salve a lista de cursos do SIGAA e rode `python -m extrator --cursos cursos.htm`.
 

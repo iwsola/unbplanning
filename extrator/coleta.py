@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import sqlite3
+import unicodedata
 
 from .horario import expandir_horario
 
@@ -82,6 +83,8 @@ def importar_json(con: sqlite3.Connection, caminho: str | pathlib.Path) -> dict[
     cont = {"curriculos": 0, "componentes_curriculo": 0, "turmas": 0}
     if "requisitos" in dados:
         cont["requisitos"] = importar_requisitos(con, dados)
+    if "reservas" in dados:
+        cont["reservas"] = importar_reservas(con, dados)
     with con:
         for c in dados.get("curriculos", []):
             if not c.get("curriculo_id"):
@@ -155,5 +158,65 @@ def importar_requisitos(con: sqlite3.Connection, dados: dict, coletado_em: str |
                 "requisitos_coletados_em = ? WHERE codigo = ?",
                 (r.get("pre_requisitos"), r.get("co_requisitos"), r.get("equivalencias"), quando, r["codigo"]),
             )
+            n += 1
+    return n
+
+
+def _norm(s: str | None) -> str:
+    s = unicodedata.normalize("NFD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", s).strip().upper()
+
+
+def _mapa_cursos(con: sqlite3.Connection) -> tuple[dict[str, int], dict[str, set[int]]]:
+    """Matriz curricular -> curso, e nome do curso -> cursos (para nomes sem matriz)."""
+    por_matriz: dict[str, int] = {}
+    for matriz, cid in con.execute("SELECT matriz, curso_id FROM curriculo WHERE matriz IS NOT NULL"):
+        por_matriz[_norm(matriz)] = cid
+    por_nome: dict[str, set[int]] = {}
+    for cid, nome in con.execute("SELECT id, nome FROM curso"):
+        por_nome.setdefault(_norm(nome), set()).add(cid)
+    return por_matriz, por_nome
+
+
+def curso_da_reserva(texto: str, por_matriz: dict[str, int], por_nome: dict[str, set[int]]) -> int | None:
+    """Acha o curso de uma linha de reserva do SIGAA; None se for ambíguo."""
+    t = _norm(texto)
+    if t in por_matriz:
+        return por_matriz[t]
+    # Às vezes vem com sufixos (ex.: "- 20092") ou sem o turno no fim.
+    for matriz, cid in por_matriz.items():
+        if t.startswith(matriz) or (len(t) > 15 and matriz.startswith(t)):
+            return cid
+    nome = t.split("/")[0].strip()
+    ids = por_nome.get(nome, set())
+    return next(iter(ids)) if len(ids) == 1 else None
+
+
+def importar_reservas(con: sqlite3.Connection, dados: dict) -> int:
+    """Grava vagas reservadas por curso (coletor: SIGAA.coletarReservas)."""
+    por_matriz, por_nome = _mapa_cursos(con)
+    n = 0
+    with con:
+        for t in dados.get("reservas", []):
+            if not t.get("componente") or not t.get("turma") or not t.get("ano_periodo"):
+                continue
+            ano, per = (int(x) for x in str(t["ano_periodo"]).split("."))
+            row = con.execute(
+                "SELECT id FROM turma WHERE componente_codigo = ? AND ano = ? AND periodo = ? AND codigo_turma = ?",
+                (t["componente"], ano, per, t["turma"]),
+            ).fetchone()
+            if not row:
+                continue
+            con.execute("DELETE FROM turma_reserva WHERE turma_id = ?", (row[0],))
+            for r in t.get("reservas") or []:
+                if not r.get("curso"):
+                    continue
+                con.execute(
+                    "INSERT OR REPLACE INTO turma_reserva (turma_id, curso_nome, curso_id, vagas, ingressantes, demais) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (row[0], r["curso"], curso_da_reserva(r["curso"], por_matriz, por_nome),
+                     r.get("vagas"), r.get("ingressantes"), r.get("demais")),
+                )
             n += 1
     return n

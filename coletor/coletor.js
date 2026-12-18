@@ -17,6 +17,9 @@
 //   (retoma de onde parou; baixa sigaa-requisitos-001.json etc. a cada 300 disciplinas)
 // A lista de códigos sai de: python -m extrator --listar-codigos
 //
+// Vagas reservadas por curso (precisa estar logado no SIGAA; ver coletarReservas):
+//   await SIGAA.coletarReservas(SIGAA.idsDaPagina());     // baixa sigaa-reservas.json
+//
 // Para acrescentar cursos depois, rode de novo só com os cursos novos
 // (deptos: []) e importe o JSON: o importador atualiza sem duplicar.
 
@@ -277,6 +280,77 @@ window.SIGAA = (() => {
     return dados;
   }
 
+  // ---------- Vagas reservadas por curso (área logada) ----------
+  // A lista pública de turmas não mostra reservas. Elas aparecem no painel
+  // "Informações da Turma" do Portal do Discente (PainelTurma.show(id)), que
+  // carrega /sigaa/graduacao/turma/view_painel.jsf?id=<id da turma>.
+  // Os ids aparecem em telas com turmas (Plano de Matrícula, Realizar Matrícula,
+  // Matrícula Extraordinária). Com uma dessas telas aberta:
+  //   await SIGAA.coletarReservas(SIGAA.idsDaPagina());   // baixa sigaa-reservas.json
+  function idsDaPagina(doc = document) {
+    const ids = [...doc.documentElement.innerHTML.matchAll(/PainelTurma\.show\((\d+)\)/g)].map((m) => Number(m[1]));
+    return [...new Set(ids)];
+  }
+
+  function campoPainel(doc, rotulo) {
+    const th = [...doc.querySelectorAll('th')].find((e) => limpa(e.textContent).replace(/:$/, '') === rotulo);
+    return th ? limpa(th.nextElementSibling?.textContent) : null;
+  }
+
+  // Lê o painel de uma turma. As reservas vêm por curso/matriz, com vagas para
+  // ingressantes e para os demais alunos ("Ingressantes/Demais").
+  function lerPainelTurma(doc) {
+    doc.querySelectorAll('script,style').forEach((e) => e.remove());
+    const comp = campoPainel(doc, 'Componente e Turma') || '';
+    const m = comp.match(/^([A-Z]{2,}\d{3,})\s*-\s*(.*?)\s*-\s*Turma\s+(\S+)$/);
+    const ap = campoPainel(doc, 'Ano-Período');
+    const cap = campoPainel(doc, 'Capacidade');
+    const titulo = [...doc.querySelectorAll('table, caption, th, td')]
+      .find((e) => /^Vagas Reservadas/i.test(limpa(e.textContent)) && e.tagName !== 'TABLE');
+    const tabela = titulo?.closest('table');
+    const reservas = [];
+    if (tabela && !/Não há reservas/i.test(tabela.textContent)) {
+      for (const tr of tabela.querySelectorAll('tr')) {
+        const celulas = [...tr.cells].map((td) => limpa(td.textContent));
+        if (tr.querySelector('th') || celulas.length < 2 || !/\d/.test(celulas.slice(1).join(' '))) continue;
+        const resto = celulas.slice(1).join(' ');
+        const par = resto.match(/(\d+)\s*\/\s*(\d+)/);
+        const nums = (resto.match(/\d+/g) || []).map(Number);
+        const ingressantes = par ? Number(par[1]) : nums.length >= 2 ? nums[0] : null;
+        const demais = par ? Number(par[2]) : nums.length >= 2 ? nums[1] : null;
+        const vagas = ingressantes != null ? ingressantes + demais : nums[0] ?? null;
+        reservas.push({ curso: celulas[0], vagas, ingressantes, demais, celulas });
+      }
+    }
+    return {
+      componente: m?.[1] ?? null, nome: m?.[2] ?? null, turma: m?.[3] ?? null, ano_periodo: ap,
+      capacidade: cap ? Number(cap.match(/\d+/)?.[0]) || null : null, reservas,
+    };
+  }
+
+  async function coletarReservas(ids, { arquivo = 'sigaa-reservas.json' } = {}) {
+    progresso.erros = [];
+    Object.assign(progresso, { etapa: 'reservas', feitos: 0, total: ids.length });
+    const turmas = [];
+    for (const id of ids) {
+      try {
+        const doc = await pagina(`/sigaa/graduacao/turma/view_painel.jsf?ajaxRequest=true&id=${id}`);
+        const t = lerPainelTurma(doc);
+        if (!t.componente) throw new Error('painel sem turma (sessão expirou?)');
+        turmas.push({ id, ...t });
+      } catch (e) {
+        progresso.erros.push(`turma ${id}: ${e.message}`);
+        if (/bloqueio|vazia|sessão/.test(e.message)) break;
+      }
+      progresso.feitos++;
+      await dormir(PAUSA_MS);
+    }
+    const dados = { coletado_em: new Date().toISOString(), reservas: turmas, erros: progresso.erros };
+    progresso.etapa = 'pronto';
+    if (arquivo) baixar(dados, arquivo);
+    return dados;
+  }
+
   // O SIGAA carrega o Prototype.js, que define Array.prototype.toJSON e faz o
   // JSON.stringify transformar listas em texto. Desligamos isso só na hora de salvar.
   function paraJSON(obj) {
@@ -308,5 +382,6 @@ window.SIGAA = (() => {
   return {
     coletar, coletarTurmas, coletarRequisitos, buscarComponente, lerDetalheComponente, coletarCurriculos, coletarCurriculosDoCurso,
     lerTabelaTurmas, lerRelatorioCurriculo, deptosGraduacao, progresso, baixar,
+    coletarReservas, lerPainelTurma, idsDaPagina,
   };
 })();
