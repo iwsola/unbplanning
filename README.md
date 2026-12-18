@@ -133,7 +133,7 @@ Código SIGAA: dia (2 = seg … 7 = sáb) + turno (M/T/N) + aulas. Ex.: `24M12` 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 08:00 | 08:55 | 10:00 | 10:55 | 12:00 | 12:55 | 14:00 | 14:55 | 16:00 | 16:55 | 18:00 | 19:00 | 19:50 | 20:50 | 21:40 |
 
-A tabela fica em `AULAS`, em `site/app.js`.
+A tabela fica em `AULAS`, em `site/comum.js`.
 
 ## Rodando localmente
 
@@ -225,6 +225,17 @@ Padrões de segurança adotados:
 - Antes do merge: `python -m pytest` e um teste do fluxo início → curso → grade no navegador.
 - Os dados (`dados/grade.db` e `site/dados/`) entram no mesmo PR da coleta que os gerou.
 
+## Grade ativa e controle de faltas (só com login)
+
+Na lista "Minhas grades salvas", **Tornar ativa** (com confirmação) marca a grade do semestre que você vai seguir. O botão **Grade ativa** no topo abre `ativa.html`, que mostra só essa grade, com:
+
+- **Contador de faltas por disciplina.** Regra da UnB: presença mínima de 75% da carga horária, ou seja, dá para faltar até 25% dela (60h → 15h; 90h → 22,5h). Cada dia de aula vale as horas da turma naquele dia: 2h na maioria, 4h quando a turma tem 4 horários seguidos no dia (ex.: `6M1234`). "Faltas restantes" conta quantas das próximas aulas ainda podem ser perdidas, respeitando a ordem de dias de 2h e 4h.
+- **Dashboard e alertas**: faltas registradas, presença média, disciplinas em atenção (metade do limite usada) ou no limite (mais uma falta reprova), e quem já passou do limite.
+- **Calendário de aulas**: todas as datas do semestre, sem os feriados. Toque numa data para marcar ou desmarcar a falta (data futura vira falta planejada). "Aulas de hoje" tem o botão **Faltei**.
+- **Encerrar aulas**: se a disciplina acabar antes, escolha a última aula e as datas seguintes deixam de contar.
+
+As datas vêm de `site/dados/calendario.json` (início e fim das aulas, feriados e marcos de cada período). Para um semestre novo, copie um bloco e ajuste pelo calendário da SAA. `?hoje=2027-04-20` no endereço simula outra data. As faltas ficam no campo `frequencia` da própria grade salva (`{faltas: {codigo: [datas]}, encerradas: {codigo: data}}`) e sincronizam com a conta como o resto da grade, sem tabela nova no Supabase.
+
 ## Estrutura do repositório
 
 ```
@@ -233,6 +244,7 @@ unbplanning/
 │   ├── index.html         # página inicial
 │   ├── curso.html/.js     # passo 1: curso, currículo e semestre
 │   ├── grade.html, app.js # passo 2: disciplinas, turmas, grade, salvar e PNG
+│   ├── ativa.html/.js     # grade ativa e controle de faltas (só com login)
 │   ├── comum.js           # utilitários, tema, grades salvas, link de compartilhamento
 │   ├── nuvem.js           # login com Google e sincronização (Supabase)
 │   ├── config.js          # URL e chaves públicas do Supabase e do Google

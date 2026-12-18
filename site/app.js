@@ -1,16 +1,5 @@
 'use strict';
 
-// ---------- Horários da UnB (código SIGAA: dia 2..7, turno M/T/N, aula) ----------
-const DIAS = { 2: 'Seg', 3: 'Ter', 4: 'Qua', 5: 'Qui', 6: 'Sex', 7: 'Sáb' };
-const AULAS = [
-  ['M1', '08:00', '08:55'], ['M2', '08:55', '09:50'], ['M3', '10:00', '10:55'], ['M4', '10:55', '11:50'],
-  ['M5', '12:00', '12:55'], ['T1', '12:55', '13:50'], ['T2', '14:00', '14:55'], ['T3', '14:55', '15:50'],
-  ['T4', '16:00', '16:55'], ['T5', '16:55', '17:50'], ['T6', '18:00', '18:55'], ['N1', '19:00', '19:50'],
-  ['N2', '19:50', '20:40'], ['N3', '20:50', '21:40'], ['N4', '21:40', '22:30'],
-];
-const HORA = Object.fromEntries(AULAS.map(([k, i, f]) => [k, { inicio: i, fim: f }]));
-const CORES = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
-
 // ---------- Estado ----------
 const estado = {
   indice: null, curso: null, curriculo: null, dados: null, semestre: null,
@@ -32,20 +21,7 @@ function salvar() {
   renderSalvamento();
 }
 
-// ---------- Horário: texto e conflitos ----------
-function descreverHorario(codigo) {
-  if (!codigo) return 'Sem horário definido';
-  return codigo.split(/\s+/).filter(Boolean).map((bloco) => {
-    const m = bloco.match(/^([2-7]+)([MTN])([1-7]+)$/);
-    if (!m) return bloco;
-    const dias = [...m[1]].map((d) => DIAS[d]);
-    const slots = [...m[3]];
-    const ini = HORA[m[2] + slots[0]]?.inicio, fim = HORA[m[2] + slots.at(-1)]?.fim;
-    const listaDias = dias.length > 1 ? dias.slice(0, -1).join(', ') + ' e ' + dias.at(-1) : dias[0];
-    return `${listaDias} ${ini && fim ? `${ini}–${fim}` : m[2] + m[3]}`;
-  }).join(' · ');
-}
-
+// ---------- Conflitos de horário ----------
 function conflitos(turma, codigoProprio) {
   const minhas = new Set(turma.aulas);
   const res = [];
@@ -382,8 +358,6 @@ function renderDestaque() {
   fixar.textContent = estado.extras.includes(cod) ? 'Tirar da minha lista' : 'Fixar na minha lista';
 }
 
-const limparDocente = (d) => (d || '').replace(/\s*\(\d+h\)/g, ',').replace(/,\s*$/, '').replace(/,(?=\S)/g, ', ');
-
 function alternarTurma(codigo, t) {
   if (estado.escolhidas[codigo]?.turma === t.turma) delete estado.escolhidas[codigo];
   else estado.escolhidas[codigo] = t;
@@ -554,11 +528,20 @@ function renderListaGrades() {
       renderSalvamento();
       avisar(`“${g.nome}” excluída.`);
     } }, 'Excluir');
+    const logado = typeof Nuvem !== 'undefined' && !!Nuvem.usuario;
+    const botaoAtiva = g.ativa
+      ? el('a', { class: 'botao-link', href: 'ativa.html' }, 'Ver faltas')
+      : botaoConfirmar('Tornar ativa', 'Confirmar grade ativa', () => {
+        definirGradeAtiva(g.id); renderListaGrades();
+        avisar(`“${g.nome}” agora é a sua grade ativa.`);
+      }, { class: 'botao-ativar', disabled: !logado,
+        title: logado ? 'Usar esta grade no controle de faltas do semestre' : 'Entre com o Google para usar a grade ativa' });
     ul.append(el('li', { class: g.id === estado.aberta ? 'atual' : null },
-      el('div', { class: 'info' }, el('b', {}, g.nome), el('small', {}, detalhes)),
+      el('div', { class: 'info' }, el('b', {}, g.nome, g.ativa ? el('span', { class: 'selo-ativa' }, 'Ativa') : null), el('small', {}, detalhes)),
+      botaoAtiva,
       g.id === estado.aberta ? null : el('button', { type: 'button', onclick: () => abrirGrade(g) }, 'Abrir'),
       el('button', { type: 'button', title: 'Criar uma cópia para testar outra combinação', onclick: () => {
-        const { nuvemEm, ...base } = structuredClone(g);
+        const { nuvemEm, ativa, frequencia, ...base } = structuredClone(g);
         const copia = { ...base, id: novoIdGrade(), nome: `${g.nome} (cópia)`.slice(0, 60),
           criadaEm: new Date().toISOString(), atualizadaEm: new Date().toISOString() };
         const l = listarGrades(); l.splice(l.findIndex((x) => x.id === g.id) + 1, 0, copia);
@@ -810,6 +793,7 @@ function configurarBusca() {
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#g=')) location.reload(); });
 
 // Grades vindas da conta (login) ou removidas ao sair: atualiza a lista.
+document.addEventListener('conta-mudou', () => { if (estado.dados) renderListaGrades(); });
 document.addEventListener('grades-sincronizadas', () => {
   if (!estado.dados) return; // ainda carregando: iniciar() desenha a lista depois
   if (estado.aberta && !gradeAberta()) { estado.aberta = null; salvar(); }

@@ -18,6 +18,31 @@ const titulo = (s) => (s || '').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m
   .replace(/(?<=\s)(De|Da|Do|Das|Dos|E|Em|A|O|Para|À|Ao|Às|Aos|No|Na|Nos|Nas)(?=\s)/g, (m) => m.toLowerCase());
 
 
+// ---------- Horários da UnB (código SIGAA: dia 2..7, turno M/T/N, aula) ----------
+const DIAS = { 2: 'Seg', 3: 'Ter', 4: 'Qua', 5: 'Qui', 6: 'Sex', 7: 'Sáb' };
+const AULAS = [
+  ['M1', '08:00', '08:55'], ['M2', '08:55', '09:50'], ['M3', '10:00', '10:55'], ['M4', '10:55', '11:50'],
+  ['M5', '12:00', '12:55'], ['T1', '12:55', '13:50'], ['T2', '14:00', '14:55'], ['T3', '14:55', '15:50'],
+  ['T4', '16:00', '16:55'], ['T5', '16:55', '17:50'], ['T6', '18:00', '18:55'], ['N1', '19:00', '19:50'],
+  ['N2', '19:50', '20:40'], ['N3', '20:50', '21:40'], ['N4', '21:40', '22:30'],
+];
+const HORA = Object.fromEntries(AULAS.map(([k, i, f]) => [k, { inicio: i, fim: f }]));
+const CORES = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
+
+function descreverHorario(codigo) {
+  if (!codigo) return 'Sem horário definido';
+  return codigo.split(/\s+/).filter(Boolean).map((bloco) => {
+    const m = bloco.match(/^([2-7]+)([MTN])([1-7]+)$/);
+    if (!m) return bloco;
+    const dias = [...m[1]].map((d) => DIAS[d]);
+    const slots = [...m[3]];
+    const ini = HORA[m[2] + slots[0]]?.inicio, fim = HORA[m[2] + slots.at(-1)]?.fim;
+    const listaDias = dias.length > 1 ? dias.slice(0, -1).join(', ') + ' e ' + dias.at(-1) : dias[0];
+    return `${listaDias} ${ini && fim ? `${ini}–${fim}` : m[2] + m[3]}`;
+  }).join(' · ');
+}
+const limparDocente = (d) => (d || '').replace(/\s*\(\d+h\)/g, ',').replace(/,\s*$/, '').replace(/,(?=\S)/g, ', ');
+
 const CHAVE = 'grade-unb';
 function carregarSalvo() {
   try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; }
@@ -79,11 +104,34 @@ function validarGrade(g, { exigeId = false } = {}) {
   const id = typeof g.id === 'string' && RE_ID.test(g.id) ? g.id : null;
   if (exigeId && !id) return null;
   const periodo = typeof g.periodo === 'string' && /^\d{4}\.\d$/.test(g.periodo) ? g.periodo : null;
+  const frequencia = validarFrequencia(g.frequencia);
   return {
     ...(id ? { id } : {}), nome, curso, curriculo, semestre, atrasadas: g.atrasadas === true, extras, escolhidas, periodo,
+    ...(g.ativa === true ? { ativa: true } : {}),
+    ...(frequencia ? { frequencia } : {}),
     criadaEm: dataISO(g.criadaEm), atualizadaEm: dataISO(g.atualizadaEm),
     ...(dataISO(g.nuvemEm) ? { nuvemEm: dataISO(g.nuvemEm) } : {}),
   };
+}
+
+// Controle de faltas da grade ativa: {faltas: {codigo: ['2027-03-15', ...]}, encerradas: {codigo: '2027-06-30'}}
+const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+function validarFrequencia(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const faltas = {}, encerradas = {};
+  if (f.faltas && typeof f.faltas === 'object' && !Array.isArray(f.faltas)) {
+    for (const [c, dias] of Object.entries(f.faltas).slice(0, 40)) {
+      if (!RE_CODIGO.test(c) || !Array.isArray(dias)) continue;
+      const ok = [...new Set(dias.filter((d) => typeof d === 'string' && RE_DIA.test(d)))].sort().slice(0, 150);
+      if (ok.length) faltas[c] = ok;
+    }
+  }
+  if (f.encerradas && typeof f.encerradas === 'object' && !Array.isArray(f.encerradas)) {
+    for (const [c, d] of Object.entries(f.encerradas).slice(0, 40)) {
+      if (RE_CODIGO.test(c) && typeof d === 'string' && RE_DIA.test(d)) encerradas[c] = d;
+    }
+  }
+  return Object.keys(faltas).length || Object.keys(encerradas).length ? { faltas, encerradas } : null;
 }
 
 const novoIdGrade = () => {
@@ -116,6 +164,49 @@ function lerGradeDoLink(hash = location.hash) {
     return validarGrade({ nome: o.n, curso: o.c, curriculo: o.r, semestre: o.s, atrasadas: o.a === 1, extras: o.x, escolhidas: o.e, periodo: o.p });
   } catch { return null; }
 }
+// ---------- Grade ativa (só com login) ----------
+// Uma grade salva pode ser marcada como a do semestre em curso. Se dois aparelhos
+// marcarem grades diferentes, vale a alteração mais recente.
+function gradeAtivaSalva() {
+  return listarGrades().filter((g) => g.ativa)
+    .sort((a, b) => (b.atualizadaEm || '').localeCompare(a.atualizadaEm || ''))[0] || null;
+}
+function definirGradeAtiva(id) {
+  const agora = new Date().toISOString();
+  const lista = listarGrades().map((g) => {
+    const quer = g.id === id;
+    if (!!g.ativa === quer) return g;
+    const { ativa, ...resto } = g;
+    return { ...resto, ...(quer ? { ativa: true } : {}), atualizadaEm: agora };
+  });
+  return gravarGrades(lista);
+}
+// Botão em duas etapas: o primeiro clique pede confirmação, o segundo executa.
+function botaoConfirmar(texto, textoConfirmar, acao, attrs = {}) {
+  const b = el('button', { type: 'button', ...attrs, onclick: () => {
+    if (!b.classList.contains('confirmar')) {
+      b.classList.add('confirmar'); b.textContent = textoConfirmar;
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('confirmar'); b.textContent = texto; } }, 5000);
+      return;
+    }
+    acao();
+  } }, texto);
+  return b;
+}
+
+// Altera a frequência da grade ativa (fn recebe {faltas, encerradas} e muda no lugar).
+function alterarFrequencia(id, fn) {
+  const lista = listarGrades();
+  const g = lista.find((x) => x.id === id);
+  if (!g) return false;
+  const f = structuredClone(g.frequencia || { faltas: {}, encerradas: {} });
+  fn(f);
+  const v = validarFrequencia(f);
+  if (v) g.frequencia = v; else delete g.frequencia;
+  g.atualizadaEm = new Date().toISOString();
+  return gravarGrades(lista);
+}
+
 // Abre uma grade salva: vira a grade de trabalho e vai para a tela da grade.
 function abrirGrade(g) {
   gravarSalvo({

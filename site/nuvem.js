@@ -99,6 +99,7 @@ const Nuvem = (() => {
   const dadosDe = (g) => ({
     curso: g.curso, curriculo: g.curriculo, semestre: g.semestre, atrasadas: g.atrasadas,
     extras: g.extras, escolhidas: g.escolhidas, periodo: g.periodo, criadaEm: g.criadaEm,
+    ...(g.ativa ? { ativa: true } : {}), ...(g.frequencia ? { frequencia: g.frequencia } : {}),
   });
 
   async function sincronizar() {
@@ -356,6 +357,11 @@ function renderConta() {
       el('button', { type: 'button', onclick: () => Nuvem.sair() }, 'Sair'),
       el('p', { class: 'pequeno suave' }, 'Ao sair, as grades da conta são removidas deste navegador.'),
       apagar));
+  // Grade ativa e controle de faltas: só para quem entrou.
+  if (!document.body.classList.contains('pagina-ativa')) {
+    caixa.append(el('a', { class: 'botao-conta botao-ativa', href: 'ativa.html', title: 'Sua grade do semestre e o controle de faltas' },
+      el('span', { 'aria-hidden': 'true' }, '📅'), el('span', { class: 'conta-texto' }, 'Grade ativa')));
+  }
   caixa.append(menu);
 }
 document.addEventListener('conta-mudou', renderConta);

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grade ativa e faltas · Grade Horária UnB</title>
+  <link rel="icon" href="img/unb.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="tema.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="pagina-ativa">
+  <header class="topo">
+    <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><h1>Grade Horária <span>UnB</span></h1></a>
+    <p id="periodo" class="periodo"></p>
+    <div id="conta" class="conta" hidden></div>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+  </header>
+
+  <main id="ativa" class="ativa" aria-live="polite">
+    <p class="vazio">Carregando…</p>
+  </main>
+
+  <footer class="rodape">
+    <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
+    <span>O controle de faltas é só um apoio: a frequência oficial é a registrada pelo professor no SIGAA.</span>
+    <span><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></span>
+  </footer>
+
+  <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="ativa.js"></script>
+</body>
+</html>
