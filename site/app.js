@@ -56,22 +56,25 @@ function conflitos(turma, codigoProprio) {
 
 // ---------- Expressão de requisitos (analisarExpressao fica em comum.js) ----------
 // neutro: equivalências (não falta nada; só marca a que você já fez).
-function renderExpressao(no, comp, pai, neutro = false) {
+// faltam: Set com o caminho que falta; as outras opções de um OU ficam neutras.
+function renderExpressao(no, comp, pai, neutro = false, faltam = null) {
   if (!no) return null;
-  if (no.codigo) return chipRequisito(no.codigo, neutro);
+  if (no.codigo) return chipRequisito(no.codigo, neutro, faltam);
   const partes = [];
   no.filhos.forEach((f, k) => {
     if (k) partes.push(el('span', { class: 'op' }, no.op));
-    partes.push(renderExpressao(f, comp, no.op, neutro));
+    partes.push(renderExpressao(f, comp, no.op, neutro, faltam));
   });
   const grupo = el('span', { class: 'grupo' }, partes);
   return pai === 'e' && no.op === 'ou' ? el('span', { class: 'grupo' }, '(', grupo, ')') : grupo;
 }
 
-function chipRequisito(codigo, neutro = false) {
+function chipRequisito(codigo, neutro = false, faltam = null) {
   const c = porCodigo()[codigo];
   const nome = c ? c.nome : estado.dados.outros?.[codigo];
   let classe = 'chip', dica = '';
+  // Opção de um OU que não está no caminho que falta: não é pendência.
+  if (!neutro && temPerfil() && faltam && !faltam.has(codigo) && !jaFez(codigo) && !estado.escolhidas[codigo]) neutro = true;
   if (neutro) {
     if (temPerfil() && estado.feitas.has(codigo)) { classe += ' ok'; dica = 'Você já fez'; }
   } else if (temPerfil()) {
@@ -303,13 +306,16 @@ function cartao(c, removivel = false) {
   } else {
     const arvore = analisarExpressao(c.pre);
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',
-      arvore ? renderExpressao(arvore, c) : el('span', { class: 'nenhum' }, 'nenhum'));
+      arvore ? renderExpressao(arvore, c, undefined, false, new Set(requisitosDe(c).faltamPre || [])) : el('span', { class: 'nenhum' }, 'nenhum'));
     const co = analisarExpressao(c.co);
-    if (co) req.append(el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ', renderExpressao(co, c)));
+    if (co) req.append(el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ', renderExpressao(co, c, undefined, false, new Set(requisitosDe(c).faltamCo || []))));
     const eq = analisarExpressao(c.equiv);
     if (eq) req.append(el('div', { class: 'equivalencias' }, el('span', { class: 'rotulo' }, 'Equivalentes:'), ' ', renderExpressao(eq, c, undefined, true),
       el('small', { class: 'suave' }, ' · ter feito uma delas conta como esta')));
-    if (temPerfil() && !feita && (arvore || co)) req.append(statusRequisitos(c));
+    if (!feita && (arvore || co)) {
+      req.append(temPerfil() ? statusRequisitos(c)
+        : el('div', { class: 'status-req' }, el('a', { class: 'botao-link', href: 'perfil.html' }, 'Marque as matérias que você já fez'), ' para saber se pode fazer esta.'));
+    }
   }
   req.append(el('div', { class: 'linha-feita' }, el('button', {
     type: 'button', class: 'botao-link', 'aria-pressed': estado.feitas.has(c.codigo) ? 'true' : 'false',
@@ -393,11 +399,22 @@ function avisoReserva(t) {
 
 function statusRequisitos(c) {
   const r = requisitosDe(c);
-  if (r.pre !== false && r.co !== false) return el('div', { class: 'status-req ok' }, icone('ok'), 'Você tem os pré-requisitos');
-  const lista = r.faltam.join(', ');
-  return r.pre === false
-    ? el('div', { class: 'status-req falta' }, icone('falta'), `Falta pré-requisito: ${lista}`)
-    : el('div', { class: 'status-req alerta' }, icone('pendente'), `Co-requisito: curse junto neste semestre (${lista})`);
+  const nomes = (lista) => lista.map((x) => {
+    const n = porCodigo()[x]?.nome || estado.dados.outros?.[x];
+    return n ? `${x} (${titulo(n)})` : x;
+  }).join(', ');
+  if (r.pre !== false && r.co !== false) {
+    return el('div', { class: 'status-req ok' }, icone('ok'), 'Você possui os pré-requisitos para fazer esta matéria!');
+  }
+  const caixa = el('div', { class: `status-req ${r.pre === false ? 'falta' : 'alerta'}` });
+  if (r.pre === false) {
+    caixa.append(icone('falta'), `Falta${r.faltamPre.length > 1 ? 'm' : ''} o${r.faltamPre.length > 1 ? 's' : ''} seguinte${r.faltamPre.length > 1 ? 's' : ''} componente${r.faltamPre.length > 1 ? 's' : ''}: ${nomes(r.faltamPre)}`);
+  }
+  if (r.co === false) {
+    caixa.append(el('div', {}, icone('pendente'), `Co-requisito: curse junto neste semestre ${nomes(r.faltamCo)}`));
+  }
+  if (r.outrosCaminhos) caixa.append(el('div', { class: 'suave pequeno' }, 'Há outros caminhos possíveis: veja a lista de pré-requisitos acima.'));
+  return caixa;
 }
 
 // ---------- Busca de optativas por horário ----------
@@ -690,7 +707,7 @@ function renderGrade() {
     lista.append(el('li', { style: `--cor:${corDe(cod)}` },
       el('span', { class: 'bolinha' }),
       el('span', {}, el('b', {}, cod), ` ${titulo(c?.nome || '')} · T${t.turma}`,
-        r?.pre === false ? el('small', { class: 'aviso' }, ' · ', icone('falta'), `falta ${r.faltam.join(', ')}`) : null),
+        r?.pre === false ? el('small', { class: 'aviso' }, ' · ', icone('falta'), `falta ${r.faltamPre.join(', ')}`) : null),
       el('button', { class: 'x', title: 'Tirar da grade', 'aria-label': 'Tirar da grade', onclick: () => {
         delete estado.escolhidas[cod]; salvar(); renderTudo();
       } }, '×')));
