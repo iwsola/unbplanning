@@ -14,6 +14,7 @@
 //
 // Pré-requisitos (abra /sigaa/public/componentes/busca_componentes.jsf):
 //   await SIGAA.coletarRequisitos(['CIC0004', 'MAT0025']);   // baixa sigaa-requisitos.json
+//   (retoma de onde parou; baixa sigaa-requisitos-001.json etc. a cada 300 disciplinas)
 // A lista de códigos sai de: python -m extrator --listar-codigos
 //
 // Para acrescentar cursos depois, rode de novo só com os cursos novos
@@ -31,6 +32,8 @@ window.SIGAA = (() => {
     if (!resp.ok || html.includes('Acesso bloqueado')) {
       throw new Error(`SIGAA respondeu ${resp.status} (bloqueio ou erro) em ${url}`);
     }
+    // Sessão JSF quebrada devolve 200 com corpo vazio: para em vez de gravar lixo.
+    if (!html.trim()) throw new Error(`página vazia em ${url} (sessão do SIGAA quebrada?)`);
     return new DOMParser().parseFromString(html, 'text/html');
   }
 
@@ -235,20 +238,39 @@ window.SIGAA = (() => {
     return lerDetalheComponente(det);
   }
 
-  async function coletarRequisitos(codigos, { arquivo = 'sigaa-requisitos.json' } = {}) {
+  // Coleta longa (milhares de disciplinas): guarda cada resultado no localStorage
+  // do SIGAA e retoma de onde parou se a aba recarregar ou a coleta for chamada de
+  // novo com a mesma lista. A cada `lote` disciplinas baixa um arquivo parcial
+  // (sigaa-requisitos-001.json, ...), então nada se perde se o computador dormir.
+  const CHAVE_PARCIAL = 'coletor-requisitos-parcial';
+  const lerParcial = () => { try { return JSON.parse(localStorage.getItem(CHAVE_PARCIAL)) || {}; } catch { return {}; } };
+  async function coletarRequisitos(codigos, { arquivo = 'sigaa-requisitos.json', lote = 300, retomar = true } = {}) {
     progresso.erros = [];
-    Object.assign(progresso, { etapa: 'requisitos', feitos: 0, total: codigos.length });
-    const saida = [];
-    for (const c of codigos) {
+    const feitos = retomar ? lerParcial() : {};
+    const faltam = codigos.filter((c) => !feitos[c]);
+    Object.assign(progresso, { etapa: 'requisitos', feitos: codigos.length - faltam.length, total: codigos.length });
+    let novos = [], parte = Math.floor((codigos.length - faltam.length) / lote);
+    const baixarLote = () => {
+      if (!novos.length) return;
+      parte++;
+      baixar({ coletado_em: new Date().toISOString(), requisitos: novos, erros: [] }, arquivo.replace(/\.json$/, `-${String(parte).padStart(3, '0')}.json`));
+      novos = [];
+    };
+    for (const c of faltam) {
       try {
-        saida.push(await buscarComponente(c));
+        const r = await buscarComponente(c);
+        feitos[c] = r; novos.push(r);
+        try { localStorage.setItem(CHAVE_PARCIAL, JSON.stringify(feitos)); } catch { /* cheio: segue só com os lotes */ }
       } catch (e) {
         progresso.erros.push(`componente ${c}: ${e.message}`);
-        if (/bloqueio/.test(e.message)) break;
+        if (/bloqueio|vazia/.test(e.message)) break;
       }
       progresso.feitos++;
+      if (novos.length >= lote) baixarLote();
       await dormir(PAUSA_MS);
     }
+    baixarLote();
+    const saida = codigos.map((c) => feitos[c]).filter(Boolean);
     const dados = { coletado_em: new Date().toISOString(), requisitos: saida, erros: progresso.erros };
     progresso.etapa = 'pronto';
     if (arquivo) baixar(dados, arquivo);

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meu perfil · Grade Horária UnB</title>
+  <link rel="icon" href="img/unb.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="tema.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="pagina-perfil">
+  <header class="topo">
+    <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><h1>Grade Horária <span>UnB</span></h1></a>
+    <p id="periodo" class="periodo"></p>
+    <div id="conta" class="conta" hidden></div>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+  </header>
+
+  <main class="escolha perfil">
+    <span id="passo" class="passo">Configurações</span>
+    <h2 id="perfil-titulo" class="escolha-titulo">Meu perfil</h2>
+    <p id="perfil-intro" class="suave">Seu curso, seu currículo e as matérias que você já fez. Com isso o site confere os pré-requisitos de cada disciplina.</p>
+    <p id="onde-salva" class="suave pequeno" role="status"></p>
+
+    <section class="perfil-bloco" aria-labelledby="t-curso">
+      <h3 id="t-curso">Curso e currículo</h3>
+      <div id="curso-resumo" class="curso-resumo"></div>
+      <div id="trocar-curso" class="trocar-curso" hidden>
+        <div class="busca-curso">
+          <input id="filtro" type="search" placeholder="Busque pelo nome do curso" autocomplete="off" aria-label="Buscar curso">
+        </div>
+        <div id="cursos" class="cursos cursos-compacto" role="radiogroup" aria-label="Cursos"></div>
+      </div>
+      <label id="rotulo-curriculo" class="campo-curriculo" hidden>Currículo
+        <select id="curriculo"></select>
+      </label>
+      <p id="dica-curriculo" class="suave pequeno"></p>
+    </section>
+
+    <section id="bloco-feitas" class="perfil-bloco" aria-labelledby="t-feitas" hidden>
+      <div class="feitas-topo">
+        <h3 id="t-feitas">Matérias que você já fez</h3>
+        <div id="progresso" class="progresso" aria-live="polite"></div>
+      </div>
+      <p class="suave pequeno">Marque as que você já foi aprovado (ou aproveitou). Elas ficam salvas no seu perfil, e as equivalentes contam automaticamente.</p>
+      <div class="busca">
+        <input id="busca-feita" type="search" placeholder="Adicionar outra disciplina (optativa ou de outro currículo): nome ou código" autocomplete="off">
+        <ul id="sugestoes-feita" class="sugestoes" hidden></ul>
+      </div>
+      <div id="semestres" class="semestres"></div>
+      <div id="outras-feitas"></div>
+    </section>
+
+    <div id="rodape-perfil" class="detalhes-curso rodape-perfil" hidden>
+      <p id="resumo-perfil" class="suave"></p>
+      <button id="continuar" class="botao-principal" type="button">Montar minha grade →</button>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
+    <span>Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.</span>
+    <span><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></span>
+  </footer>
+
+  <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="perfil.js"></script>
+</body>
+</html>

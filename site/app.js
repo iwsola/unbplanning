@@ -8,8 +8,27 @@ const estado = {
   aberta: null, // id da grade salva que está sendo editada
   aba: 'obrig', // 'obrig' | 'opt'
   soOfertadas: true,
+  soCabem: false, // optativas: só turmas sem choque com a grade
+  horarios: null, // optativas: Set de "dia+turno" permitidos ("2M"); null = qualquer horário
   destaque: null, // código da disciplina aberta no popup
+  feitas: materiasFeitas(), // do perfil: matérias que a pessoa já fez
+  mostrarFeitas: false,
 };
+const temPerfil = () => !!carregarPerfil();
+const jaFez = (codigo) => cumpriu(codigo, estado.feitas, porCodigo());
+const requisitosDe = (c) => situacaoRequisitos(c, estado.feitas, porCodigo(), new Set(Object.keys(estado.escolhidas)));
+
+// Marca/desmarca no perfil (fica salvo e sincroniza com a conta).
+function alternarFeita(codigo) {
+  const p = carregarPerfil() || { curso: estado.curso, curriculo: estado.curriculo, feitas: [] };
+  const s = new Set(p.feitas);
+  if (s.has(codigo)) s.delete(codigo); else s.add(codigo);
+  if (s.size > LIMITE_FEITAS) { avisar(`Limite de ${LIMITE_FEITAS} matérias feitas.`, true); return; }
+  gravarPerfil({ ...p, feitas: [...s] });
+  estado.feitas = materiasFeitas();
+  if (s.has(codigo) && estado.escolhidas[codigo]) { delete estado.escolhidas[codigo]; salvar(); }
+  renderTudo();
+}
 const porCodigo = () => Object.fromEntries((estado.dados?.componentes || []).map((c) => [c.codigo, c]));
 
 // Turmas guardadas só pelo código; horários vêm sempre dos dados atuais.
@@ -32,27 +51,7 @@ function conflitos(turma, codigoProprio) {
   return res;
 }
 
-// ---------- Expressão de requisitos: "( A E B ) OU ( C )" ----------
-function analisarExpressao(expr) {
-  const tokens = (expr || '').toUpperCase().match(/\(|\)|[A-Z]{3}\d{4}|\bOU\b|\bE\b/g) || [];
-  let i = 0;
-  const ou = () => {
-    const filhos = [e()];
-    while (tokens[i] === 'OU') { i++; filhos.push(e()); }
-    return filhos.length === 1 ? filhos[0] : { op: 'ou', filhos };
-  };
-  const e = () => {
-    const filhos = [atomo()];
-    while (tokens[i] === 'E') { i++; filhos.push(atomo()); }
-    return filhos.length === 1 ? filhos[0] : { op: 'e', filhos };
-  };
-  const atomo = () => {
-    if (tokens[i] === '(') { i++; const n = ou(); if (tokens[i] === ')') i++; return n; }
-    return { codigo: tokens[i++] };
-  };
-  return tokens.length ? ou() : null;
-}
-
+// ---------- Expressão de requisitos (analisarExpressao fica em comum.js) ----------
 function renderExpressao(no, comp, pai) {
   if (!no) return null;
   if (no.codigo) return chipRequisito(no.codigo);
@@ -69,11 +68,17 @@ function chipRequisito(codigo) {
   const c = porCodigo()[codigo];
   const nome = c ? c.nome : estado.dados.outros?.[codigo];
   let classe = 'chip', dica = '';
-  if (c?.semestre && estado.semestre) {
+  if (temPerfil()) {
+    // Com perfil: confere com as matérias marcadas como feitas.
+    if (jaFez(codigo)) { classe += ' ok'; dica = estado.feitas.has(codigo) ? 'Você já fez' : 'Cumprida por equivalência'; }
+    else if (estado.escolhidas[codigo]) { classe += ' alerta'; dica = 'Está na grade deste semestre'; }
+    else { classe += ' falta'; dica = 'Você ainda não fez'; }
+  } else if (c?.semestre && estado.semestre) {
     if (c.semestre < estado.semestre) { classe += ' ok'; dica = `${c.semestre}º semestre do fluxo: você provavelmente já cursou`; }
     else { classe += ' alerta'; dica = `${c.semestre}º semestre do fluxo`; }
   }
   return el('span', { class: classe, title: dica || null },
+    temPerfil() ? el('span', { class: 'marca-chip', 'aria-label': dica }, jaFez(codigo) ? '✓ ' : estado.escolhidas[codigo] ? '' : '✗ ') : null,
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
@@ -114,6 +119,8 @@ async function iniciar() {
   $('aba-obrig').addEventListener('click', () => trocarAba('obrig'));
   $('aba-opt').addEventListener('click', () => trocarAba('opt'));
   $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
+  $('so-cabem').addEventListener('change', (ev) => { estado.soCabem = ev.target.checked; renderLista(); });
+  $('limpar-horario').addEventListener('click', () => { estado.horarios = null; renderLista(); });
   configurarDestaque();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
@@ -178,14 +185,17 @@ async function escolherCurriculo(id, salvo = null) {
 function disciplinasVisiveis() {
   const comps = estado.dados?.componentes || [];
   const s = estado.semestre;
-  const obrig = comps.filter((c) => c.tipo === 'obrigatoria' &&
+  const todas = comps.filter((c) => c.tipo === 'obrigatoria' &&
     (c.semestre === s || (estado.atrasadas && c.semestre && c.semestre < s)));
+  // Matérias já feitas saem da sugestão (a menos que a pessoa peça para ver).
+  const feitasOcultas = estado.mostrarFeitas ? [] : todas.filter((c) => jaFez(c.codigo) && !estado.escolhidas[c.codigo]);
+  const obrig = todas.filter((c) => !feitasOcultas.includes(c));
   const codigos = new Set(obrig.map((c) => c.codigo));
   const extras = estado.extras.map((c) => porCodigo()[c]).filter((c) => c && !codigos.has(c.codigo));
   // Disciplinas com turma escolhida ficam visíveis mesmo se o semestre mudar.
   const escolhidas = Object.keys(estado.escolhidas).map((c) => porCodigo()[c])
     .filter((c) => c && !codigos.has(c.codigo) && !estado.extras.includes(c.codigo));
-  return { obrig: obrig.sort((a, b) => (b.semestre === s) - (a.semestre === s) || a.semestre - b.semestre), extras: [...extras, ...escolhidas] };
+  return { obrig: obrig.sort((a, b) => (b.semestre === s) - (a.semestre === s) || a.semestre - b.semestre), extras: [...extras, ...escolhidas], feitasOcultas };
 }
 
 function renderTudo() { renderLista(); renderGrade(); renderDestaque(); }
@@ -211,9 +221,14 @@ function renderLista() {
   $('qtd-opt').textContent = opts.length ? `(${opts.length})` : '';
   $('filtro-opt').hidden = estado.aba !== 'opt';
   if (estado.aba === 'opt') { renderOptativas(lista, opts); return; }
-  const { obrig, extras } = disciplinasVisiveis();
+  const { obrig, extras, feitasOcultas } = disciplinasVisiveis();
   $('titulo-lista').textContent = `Obrigatórias do ${estado.semestre}º semestre`;
-  if (!obrig.length) lista.append(el('p', { class: 'vazio' }, 'Nenhuma obrigatória neste semestre do currículo. Use a busca para adicionar disciplinas.'));
+  lista.append(faixaPerfil(feitasOcultas));
+  if (!obrig.length) {
+    lista.append(el('p', { class: 'vazio' }, feitasOcultas.length
+      ? 'Você já fez todas as obrigatórias deste semestre. Marque “Mostrar também obrigatórias de semestres anteriores” ou escolha outro semestre.'
+      : 'Nenhuma obrigatória neste semestre do currículo. Use a busca para adicionar disciplinas.'));
+  }
   obrig.forEach((c) => lista.append(cartao(c)));
   if (extras.length) {
     lista.append(el('h3', { class: 'subtitulo' }, 'Outras disciplinas'));
@@ -221,13 +236,36 @@ function renderLista() {
   }
 }
 
+// Faixa no topo da lista: perfil, matérias feitas ocultas.
+function faixaPerfil(feitasOcultas) {
+  const p = carregarPerfil();
+  if (!p) {
+    return el('div', { class: 'faixa-perfil' },
+      el('span', {}, '🎓 Marque as matérias que você já fez para o site conferir os pré-requisitos.'),
+      el('a', { class: 'botao-secundario botao-pequeno', href: 'perfil.html' }, 'Marcar matérias feitas'));
+  }
+  const n = feitasOcultas.length;
+  const outroCurriculo = p.curriculo && p.curriculo !== estado.curriculo;
+  return el('div', { class: 'faixa-perfil' },
+    el('span', {}, n
+      ? `${n} obrigatória${n > 1 ? 's' : ''} que você já fez ${n > 1 ? 'estão ocultas' : 'está oculta'}.`
+      : estado.mostrarFeitas ? 'Mostrando também as que você já fez.' : `${p.feitas.length} matéria${p.feitas.length === 1 ? '' : 's'} feita${p.feitas.length === 1 ? '' : 's'} no seu perfil.`,
+      outroCurriculo ? ' (Seu perfil é de outro currículo.)' : ''),
+    el('span', { class: 'faixa-acoes' },
+      n || estado.mostrarFeitas ? el('button', { type: 'button', class: 'botao-link', onclick: () => { estado.mostrarFeitas = !estado.mostrarFeitas; renderLista(); } },
+        estado.mostrarFeitas ? 'Ocultar as feitas' : 'Mostrar') : null,
+      el('a', { class: 'botao-link', href: 'perfil.html' }, 'Editar matérias feitas')));
+}
+
 function cartao(c, removivel = false) {
   const escolhida = estado.escolhidas[c.codigo];
+  const feita = jaFez(c.codigo);
   const cor = corDe(c.codigo);
   const tipo = c.tipo === 'obrigatoria' ? `Obrigatória · ${c.semestre}º sem` : titulo(c.tipo);
   const cab = el('div', { class: 'cartao-topo' },
     el('div', {},
-      el('div', { class: 'codigo' }, c.codigo, el('span', { class: 'etiqueta' }, tipo), c.ch ? el('span', { class: 'etiqueta' }, `${c.ch}h`) : null),
+      el('div', { class: 'codigo' }, c.codigo, el('span', { class: 'etiqueta' }, tipo), c.ch ? el('span', { class: 'etiqueta' }, `${c.ch}h`) : null,
+        feita ? el('span', { class: 'etiqueta etiqueta-feita' }, '✓ Você já fez') : null),
       el('h4', {}, titulo(c.nome))),
     removivel && !escolhida ? el('button', { class: 'x', title: 'Remover da lista', 'aria-label': 'Remover', onclick: () => {
       estado.extras = estado.extras.filter((x) => x !== c.codigo); salvar(); renderLista();
@@ -242,16 +280,25 @@ function cartao(c, removivel = false) {
       arvore ? renderExpressao(arvore, c) : el('span', { class: 'nenhum' }, 'nenhum'));
     const co = analisarExpressao(c.co);
     if (co) req.append(el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ', renderExpressao(co, c)));
+    if (temPerfil() && !feita && (arvore || co)) req.append(statusRequisitos(c));
   }
+  req.append(el('div', { class: 'linha-feita' }, el('button', {
+    type: 'button', class: 'botao-link', 'aria-pressed': estado.feitas.has(c.codigo) ? 'true' : 'false',
+    onclick: () => alternarFeita(c.codigo),
+  }, estado.feitas.has(c.codigo) ? 'Desmarcar “já fiz”' : 'Já fiz esta matéria')));
 
   const turmas = el('ul', { class: 'turmas' });
   if (!c.turmas.length) turmas.append(el('li', { class: 'vazio' }, 'Sem turmas ofertadas neste semestre.'));
-  for (const t of c.turmas) {
+  // Com filtro de horário nas optativas, as turmas que cabem vêm primeiro.
+  const filtrando = c.tipo !== 'obrigatoria' && estado.aba === 'opt' && filtroHorarioAtivo();
+  const ordem = filtrando ? [...c.turmas].sort((a, b) => turmaNoHorario(b, c.codigo) - turmaNoHorario(a, c.codigo)) : c.turmas;
+  for (const t of ordem) {
     const ativa = escolhida && escolhida.turma === t.turma;
     const choques = ativa ? [] : conflitos(t, c.codigo);
+    const fora = !ativa && filtrando && !turmaNoHorario(t, c.codigo);
     const vagas = t.vagas != null ? `${Math.max(0, t.vagas - (t.ocupadas || 0))} vagas livres de ${t.vagas}` : '';
     turmas.append(el('li', {
-      class: `turma${ativa ? ' ativa' : ''}${choques.length ? ' choque' : ''}`,
+      class: `turma${ativa ? ' ativa' : ''}${choques.length ? ' choque' : ''}${fora ? ' fora' : ''}`,
       style: ativa ? `--cor:${cor}` : null,
       onmouseenter: () => { estado.previa = { codigo: c.codigo, turma: t }; renderGrade(); },
       onmouseleave: () => { estado.previa = null; renderGrade(); },
@@ -269,34 +316,114 @@ function cartao(c, removivel = false) {
   return el('article', { class: `cartao${escolhida ? ' escolhido' : ''}`, style: `--cor:${cor}` }, cab, req, turmas);
 }
 
+function statusRequisitos(c) {
+  const r = requisitosDe(c);
+  if (r.pre !== false && r.co !== false) return el('div', { class: 'status-req ok' }, '✓ Você tem os pré-requisitos');
+  const lista = r.faltam.join(', ');
+  return r.pre === false
+    ? el('div', { class: 'status-req falta' }, `⚠ Falta pré-requisito: ${lista}`)
+    : el('div', { class: 'status-req alerta' }, `⚠ Co-requisito: curse junto neste semestre (${lista})`);
+}
+
+// ---------- Busca de optativas por horário ----------
+const TURNOS = { M: 'Manhã', T: 'Tarde', N: 'Noite' };
+const filtroHorarioAtivo = () => estado.soCabem || !!estado.horarios;
+
+// A turma passa se todas as aulas caem nos dias/turnos marcados e,
+// com "cabem na grade", se não choca com nenhuma turma escolhida.
+function turmaNoHorario(t, codigo) {
+  if (!t.aulas?.length) return false; // turma sem horário definido
+  if (estado.horarios && !t.aulas.every((a) => estado.horarios.has(a.slice(0, 2)))) return false;
+  if (estado.soCabem && conflitos(t, codigo).length) return false;
+  return true;
+}
+
+// Clique num horário vazio da grade: lista as optativas que cabem ali.
+function buscarOptativasEm(chave) {
+  estado.horarios = new Set([chave]);
+  estado.soCabem = true;
+  trocarAba('opt');
+  $('filtro-horario').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function alternarHorarios(chaves) {
+  const total = Object.keys(DIAS).length * Object.keys(TURNOS).length;
+  let novo;
+  if (!estado.horarios) novo = new Set(chaves); // de "qualquer horário": fica só o que foi clicado
+  else {
+    novo = new Set(estado.horarios);
+    const todasLigadas = chaves.every((c) => novo.has(c));
+    chaves.forEach((c) => (todasLigadas ? novo.delete(c) : novo.add(c)));
+  }
+  estado.horarios = !novo.size || novo.size === total ? null : novo;
+  renderLista();
+}
+
+function renderMiniGrade() {
+  const tab = $('mini-grade');
+  const h = estado.horarios;
+  const on = (c) => !h || h.has(c);
+  const dias = Object.keys(DIAS);
+  tab.innerHTML = '';
+  tab.append(el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {},
+    el('button', { type: 'button', title: `Alternar ${DIAS[d]}`, onclick: () => alternarHorarios(Object.keys(TURNOS).map((k) => d + k)) }, DIAS[d]))))));
+  tab.append(el('tbody', {}, Object.entries(TURNOS).map(([k, nome]) => el('tr', {},
+    el('th', {}, el('button', { type: 'button', title: `Alternar ${nome.toLowerCase()}`, onclick: () => alternarHorarios(dias.map((d) => d + k)) }, nome)),
+    dias.map((d) => el('td', {}, el('button', {
+      type: 'button', class: `celula${h && on(d + k) ? ' marcada' : ''}`, 'aria-pressed': h && on(d + k) ? 'true' : 'false',
+      'aria-label': `${DIAS[d]} ${nome.toLowerCase()}`, onclick: () => alternarHorarios([d + k]),
+    })))))));
+  $('limpar-horario').hidden = !h;
+  $('resumo-horario').textContent = h ? `· ${h.size} turno${h.size > 1 ? 's' : ''} marcado${h.size > 1 ? 's' : ''}` : '· qualquer horário';
+  if (h) $('filtro-horario').open = true;
+}
+
 // Lista compacta das optativas: um clique abre a disciplina em destaque.
 function renderOptativas(lista, opts) {
   const { ano, periodo } = estado.indice;
   $('rotulo-ofertadas').textContent = ano ? `Só as que têm turma em ${ano}.${periodo}` : 'Só as que têm turma neste semestre';
+  $('so-cabem').checked = estado.soCabem;
+  renderMiniGrade();
+  const porHorario = filtroHorarioAtivo();
+  // Turmas que passam no filtro de horário (todas, sem filtro).
+  const noHorario = new Map(opts.map((c) => [c.codigo, porHorario ? c.turmas.filter((t) => turmaNoHorario(t, c.codigo)) : c.turmas]));
   const ofertadas = opts.filter((c) => c.turmas.length);
-  const visiveis = (estado.soOfertadas ? ofertadas : opts)
-    .slice().sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  $('titulo-lista').textContent = estado.soOfertadas
-    ? `Optativas com turma (${ofertadas.length} de ${opts.length})`
-    : `Optativas do currículo (${opts.length})`;
+  let visiveis = estado.soOfertadas || porHorario ? ofertadas : opts;
+  // Disciplina já na grade continua visível para não sumir ao escolher a turma.
+  if (porHorario) visiveis = visiveis.filter((c) => noHorario.get(c.codigo).length || estado.escolhidas[c.codigo]);
+  visiveis = visiveis.slice().sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  $('titulo-lista').textContent = porHorario
+    ? `Optativas no horário (${visiveis.length} de ${ofertadas.length} com turma)`
+    : estado.soOfertadas
+      ? `Optativas com turma (${ofertadas.length} de ${opts.length})`
+      : `Optativas do currículo (${opts.length})`;
   if (!visiveis.length) {
-    lista.append(el('p', { class: 'vazio' }, estado.soOfertadas
-      ? 'Nenhuma optativa deste currículo tem turma neste semestre. Desmarque o filtro para ver todas.'
-      : 'Este currículo não tem optativas cadastradas.'));
+    lista.append(el('p', { class: 'vazio' }, porHorario
+      ? 'Nenhuma optativa tem turma nesses horários. Marque mais dias e turnos ou desmarque “cabem na minha grade”.'
+      : estado.soOfertadas
+        ? 'Nenhuma optativa deste currículo tem turma neste semestre. Desmarque o filtro para ver todas.'
+        : 'Este currículo não tem optativas cadastradas.'));
     return;
   }
   const ul = el('ul', { class: 'lista-optativas' });
   for (const c of visiveis) {
     const t = estado.escolhidas[c.codigo];
+    const boas = noHorario.get(c.codigo);
+    let meta;
+    if (t) meta = `Na grade · T${t.turma}`;
+    else if (!c.turmas.length) meta = 'sem turma';
+    else if (porHorario) meta = `${boas.length} de ${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}`;
+    else meta = `${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}`;
     ul.append(el('li', {}, el('button', {
       type: 'button', class: `linha-opt${t ? ' escolhida' : ''}`, style: t ? `--cor:${corDe(c.codigo)}` : null,
       onclick: () => abrirDestaque(c.codigo),
     },
       el('span', { class: 'cod' }, c.codigo),
-      el('span', { class: 'nome' }, titulo(c.nome)),
+      el('span', { class: 'nome' }, titulo(c.nome),
+        porHorario && !t && boas.length ? el('small', { class: 'horarios-opt' }, boas.slice(0, 3).map((x) => `T${x.turma}: ${descreverHorario(x.horario)}`).join(' · ') + (boas.length > 3 ? ` · +${boas.length - 3}` : '')) : null),
       el('span', { class: 'meta' }, [c.ch ? `${c.ch}h` : null,
-        t ? `Na grade · T${t.turma}` : c.turmas.length ? `${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}` : 'sem turma',
-      ].filter(Boolean).join(' · ')))));
+        temPerfil() && jaFez(c.codigo) ? '✓ feita' : temPerfil() && requisitosDe(c).pre === false ? '⚠ falta pré-requisito' : null,
+        meta].filter(Boolean).join(' · ')))));
   }
   lista.append(ul);
 }
@@ -395,7 +522,10 @@ function renderGrade() {
       el('th', { class: 'hora' }, el('span', {}, ini), el('small', {}, k)),
       dias.map((d) => {
         const itens = ocupacao[`${d}${k}`] || [];
-        if (!itens.length) return el('td', {});
+        if (!itens.length) return el('td', {
+          class: 'livre', title: `Buscar optativas para ${DIAS[d]} ${TURNOS[k[0]].toLowerCase()}`,
+          onclick: () => buscarOptativasEm(d + k[0]),
+        });
         const choque = itens.length > 1;
         return el('td', { class: choque ? 'choque' : null },
           itens.map(({ codigo, t, previa }) => el('div', {
@@ -409,23 +539,26 @@ function renderGrade() {
   const lista = $('escolhidas');
   lista.innerHTML = '';
   const cods = Object.keys(estado.escolhidas).sort();
-  let ch = 0, choques = 0;
+  let ch = 0, choques = 0, semReq = 0;
   for (const cod of cods) {
     const t = estado.escolhidas[cod];
     const c = comps[cod];
     ch += c?.ch || 0;
     if (conflitos(t, cod).length) choques++;
+    const r = temPerfil() && c ? requisitosDe(c) : null;
+    if (r?.pre === false) semReq++;
     lista.append(el('li', { style: `--cor:${corDe(cod)}` },
       el('span', { class: 'bolinha' }),
-      el('span', {}, el('b', {}, cod), ` ${titulo(c?.nome || '')} · T${t.turma}`),
+      el('span', {}, el('b', {}, cod), ` ${titulo(c?.nome || '')} · T${t.turma}`,
+        r?.pre === false ? el('small', { class: 'aviso' }, ` · falta ${r.faltam.join(', ')}`) : null),
       el('button', { class: 'x', title: 'Tirar da grade', 'aria-label': 'Tirar da grade', onclick: () => {
         delete estado.escolhidas[cod]; salvar(); renderTudo();
       } }, '×')));
   }
   $('resumo').textContent = cods.length
-    ? `${cods.length} disciplina${cods.length > 1 ? 's' : ''} · ${ch}h · ${ch / 15} créditos${choques ? ' · há choque de horário' : ''}`
+    ? `${cods.length} disciplina${cods.length > 1 ? 's' : ''} · ${ch}h · ${ch / 15} créditos${choques ? ' · há choque de horário' : ''}${semReq ? ` · ${semReq} sem pré-requisito` : ''}`
     : 'Escolha turmas para montar a grade';
-  $('resumo').classList.toggle('alerta', choques > 0);
+  $('resumo').classList.toggle('alerta', choques > 0 || semReq > 0);
   $('limpar').hidden = !cods.length;
   $('ir-grade').textContent = cods.length ? `Ver minha grade (${cods.length})` : 'Ver minha grade';
   renderSalvamento();
@@ -781,7 +914,7 @@ function configurarBusca() {
       ul.append(el('li', {}, el('button', { type: 'button', onclick: () => {
         inp.value = ''; fechar(); abrirDestaque(c.codigo);
       } }, el('b', {}, c.codigo), ` ${titulo(c.nome)}`,
-      el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${c.turmas.length ? `${c.turmas.length} turma(s)` : 'sem turma'}`))));
+      el('small', {}, ` · ${c.tipo === 'obrigatoria' ? `${c.semestre}º sem` : c.tipo} · ${c.turmas.length ? `${c.turmas.length} turma(s)` : 'sem turma'}${jaFez(c.codigo) ? ' · ✓ feita' : ''}`))));
     }
     ul.hidden = false;
   });
@@ -799,5 +932,10 @@ document.addEventListener('grades-sincronizadas', () => {
   if (estado.aberta && !gradeAberta()) { estado.aberta = null; salvar(); }
   else renderSalvamento();
 });
+
+// Perfil alterado em outro aparelho (chegou pela conta) ou em outra aba.
+const atualizarFeitas = () => { estado.feitas = materiasFeitas(); if (estado.dados) renderTudo(); };
+document.addEventListener('perfil-sincronizado', atualizarFeitas);
+window.addEventListener('storage', (ev) => { if (ev.key === CHAVE_PERFIL) atualizarFeitas(); });
 
 iniciar();

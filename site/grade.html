@@ -19,7 +19,7 @@
 
   <section class="filtros" aria-label="Seu curso">
     <div class="curso-escolhido">
-      <span class="passo">Passo 2 de 2</span>
+      <span class="passo">Montar a grade</span>
       <strong id="curso-atual">…</strong>
       <span id="curriculo-atual" class="suave"></span>
       <a class="link" href="curso.html">Trocar curso</a>
@@ -40,9 +40,20 @@
           <button id="aba-opt" class="aba" type="button" role="tab" aria-selected="false">Optativas <span id="qtd-opt" class="qtd"></span></button>
         </div>
         <h2 id="titulo-lista">Carregando…</h2>
-        <label id="filtro-opt" class="check filtro-opt" hidden>
-          <input type="checkbox" id="so-ofertadas" checked> <span id="rotulo-ofertadas">Só as que têm turma neste semestre</span>
-        </label>
+        <div id="filtro-opt" class="filtro-opt" hidden>
+          <label class="check">
+            <input type="checkbox" id="so-ofertadas" checked> <span id="rotulo-ofertadas">Só as que têm turma neste semestre</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="so-cabem"> Só as que cabem na minha grade (sem choque)
+          </label>
+          <details id="filtro-horario" class="filtro-horario">
+            <summary>Buscar por dia e turno <span id="resumo-horario" class="resumo-horario"></span></summary>
+            <p class="dica">Marque os horários em que você pode ter aula. Aparecem as optativas com alguma turma toda dentro deles.</p>
+            <table id="mini-grade" class="mini-grade"></table>
+            <button id="limpar-horario" type="button" class="link-botao">Qualquer horário</button>
+          </details>
+        </div>
         <div class="busca">
           <input id="busca" type="search" placeholder="Buscar qualquer disciplina do currículo (nome ou código)" disabled autocomplete="off">
           <ul id="sugestoes" class="sugestoes" hidden></ul>

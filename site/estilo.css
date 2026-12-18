@@ -235,7 +235,24 @@ h2 { font-size: 1.1rem; margin: 0; }
 .aba { border: 0; background: none; color: var(--suave); padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: .9rem; }
 .aba[aria-selected="true"] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px var(--sombra); }
 .aba .qtd { font-weight: 400; color: var(--suave); }
-.filtro-opt { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.filtro-opt { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+.filtro-opt .check { display: flex; align-items: center; gap: 8px; }
+.filtro-horario { border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; background: var(--cartao); }
+.filtro-horario summary { cursor: pointer; font-weight: 600; }
+.filtro-horario .resumo-horario { font-weight: 400; color: var(--suave); }
+.filtro-horario .dica { margin: 6px 0; font-size: .8rem; color: var(--suave); }
+.mini-grade { border-collapse: separate; border-spacing: 3px; }
+.mini-grade th button { border: 0; background: none; color: var(--suave); font-size: .78rem; font-weight: 600; padding: 2px 4px; border-radius: 4px; }
+.mini-grade th button:hover { color: var(--texto); background: var(--hover); }
+.mini-grade tbody th { text-align: right; }
+.mini-grade .celula { width: 38px; height: 24px; border: 1px solid var(--borda); background: var(--campo); border-radius: 5px; display: block; }
+.mini-grade .celula:hover { border-color: var(--primaria); }
+.mini-grade .celula.marcada { background: var(--primaria); border-color: var(--primaria); }
+.link-botao { border: 0; background: none; color: var(--primaria); padding: 4px 0; font-size: .85rem; text-decoration: underline; }
+.linha-opt .horarios-opt { display: block; font-size: .78rem; font-weight: 400; color: var(--suave); margin-top: 2px; }
+.turma.fora { opacity: .5; }
+.grade td.livre { cursor: pointer; }
+.grade td.livre:hover { background: var(--realce); }
 .lista-optativas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .linha-opt { width: 100%; display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: center; text-align: left; background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
 .linha-opt:hover { background: var(--hover); border-color: var(--primaria); }
@@ -496,3 +513,55 @@ a.botao-conta { text-decoration: none; padding: 5px 12px; }
   .lista-minhas .info, .acoes-grade { flex-basis: 100%; }
   .acoes-grade { justify-content: flex-start; }
 }
+.menu-conta-painel a.item-menu { display: block; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); border-radius: 8px; padding: 8px 10px; text-decoration: none; font-weight: 600; }
+.menu-conta-painel a.item-menu:hover { background: var(--realce); }
+
+/* ---------- Perfil e matérias feitas ---------- */
+.chip.falta { border-color: color-mix(in srgb, var(--erro) 35%, transparent); background: color-mix(in srgb, var(--erro) 8%, transparent); }
+.chip .marca-chip { font-weight: 700; }
+.chip.ok .marca-chip { color: var(--ok); }
+.chip.falta .marca-chip { color: var(--erro); }
+.status-req { font-size: .85rem; font-weight: 600; margin-top: 2px; }
+.status-req.ok { color: var(--ok); }
+.status-req.falta { color: var(--erro); }
+.status-req.alerta { color: var(--alerta); }
+.etiqueta.etiqueta-feita { background: var(--chip-ok); color: var(--ok); border: 1px solid var(--chip-ok-borda); }
+.linha-feita { line-height: 1.4; }
+.botao-link { background: none; border: 0; padding: 0; color: var(--primaria); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+a.botao-link { display: inline; }
+.faixa-perfil { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; margin-bottom: 12px; border: 1px dashed var(--borda); border-radius: var(--raio); background: var(--cartao); font-size: .88rem; }
+.faixa-acoes { display: inline-flex; gap: 14px; }
+.aviso-perfil { color: var(--alerta); flex-basis: 100%; margin: 0; order: 3; }
+
+.perfil .perfil-bloco { margin-top: 18px; padding: 16px 18px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; }
+.perfil-bloco h3 { margin: 0 0 10px; font-size: 1.1rem; }
+.curso-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.campo-curriculo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--suave); max-width: 360px; }
+.campo-curriculo select { font: inherit; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); }
+.cursos-compacto { max-height: 340px; overflow: auto; margin-bottom: 12px; }
+.trocar-curso .busca-curso { margin-bottom: 10px; }
+.feitas-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.feitas-topo h3 { margin: 0; }
+.progresso { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--suave); }
+.progresso .barra { display: inline-block; width: 120px; height: 8px; border-radius: 99px; background: var(--realce); overflow: hidden; }
+.progresso .barra span { display: block; height: 100%; background: var(--ok); }
+.perfil .busca { margin: 12px 0; }
+.semestres { display: grid; gap: 8px; }
+.semestre-feitas { border: 1px solid var(--borda); border-radius: var(--raio); padding: 0 12px; }
+.semestre-feitas > summary { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.semestre-feitas .contagem { font-size: .85rem; color: var(--suave); font-weight: 500; }
+.semestre-feitas .contagem.completo { color: var(--ok); font-weight: 700; }
+.acoes-semestre { display: flex; gap: 16px; margin-bottom: 6px; }
+.lista-feitas { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 2px; }
+.item-feita { display: flex; align-items: flex-start; gap: 10px; padding: 6px 4px; border-radius: 6px; }
+.item-feita:hover { background: var(--hover); }
+.item-feita input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ok); flex: none; }
+.item-feita label { cursor: pointer; font-size: .92rem; }
+.item-feita label small { color: var(--suave); }
+.item-feita.feita label { color: var(--suave); }
+.item-feita.feita label b { color: var(--ok); }
+.chips-feitas { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-feitas .chip { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+.chips-feitas .x { border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.rodape-perfil { margin-top: 18px; }
+.rodape-perfil p { flex: 1 1 260px; order: 0; flex-basis: auto; }

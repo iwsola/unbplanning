@@ -289,3 +289,87 @@ function configurarTema() {
 }
 
 document.addEventListener('DOMContentLoaded', configurarTema);
+
+// ---------- Perfil: curso, currículo e matérias já feitas ----------
+// Fica no navegador e, com login, na tabela public.perfis (uma linha por pessoa).
+// {curso, curriculo, feitas: ['CIC0004', ...], atualizadoEm}
+const CHAVE_PERFIL = 'grade-unb-perfil';
+const LIMITE_FEITAS = 300;
+function validarPerfil(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const curso = inteiro(p.curso, 1, 2 ** 31), curriculo = inteiro(p.curriculo, 1, 2 ** 31);
+  const feitas = Array.isArray(p.feitas)
+    ? [...new Set(p.feitas.filter((c) => typeof c === 'string' && RE_CODIGO.test(c)))].sort().slice(0, LIMITE_FEITAS) : [];
+  if (!curso && !curriculo && !feitas.length) return null;
+  return {
+    curso: curso || null, curriculo: curso && curriculo ? curriculo : null, feitas,
+    atualizadoEm: dataISO(p.atualizadoEm),
+    ...(dataISO(p.nuvemEm) ? { nuvemEm: dataISO(p.nuvemEm) } : {}),
+  };
+}
+function carregarPerfil() {
+  try { return validarPerfil(JSON.parse(localStorage.getItem(CHAVE_PERFIL))); } catch { return null; }
+}
+// silencioso: gravação vinda da própria sincronização (não dispara outra).
+function gravarPerfil(p, { silencioso = false } = {}) {
+  // Edição normal mantém a marca de que o perfil já está na nuvem (usada ao sair da conta).
+  const base = silencioso || !p ? p : { nuvemEm: carregarPerfil()?.nuvemEm, ...p };
+  const v = validarPerfil({ ...base, atualizadoEm: silencioso ? p?.atualizadoEm : new Date().toISOString() });
+  try {
+    if (v) localStorage.setItem(CHAVE_PERFIL, JSON.stringify(v)); else localStorage.removeItem(CHAVE_PERFIL);
+  } catch { return false; }
+  if (!silencioso) document.dispatchEvent(new CustomEvent('perfil-mudou'));
+  return true;
+}
+const materiasFeitas = () => new Set(carregarPerfil()?.feitas || []);
+
+// ---------- Pré-requisitos ----------
+// Expressão do SIGAA: "( ( CIC0004 E MAT0025 ) OU ( CIC0007 ) )".
+function analisarExpressao(expr) {
+  const tokens = (expr || '').toUpperCase().match(/\(|\)|[A-Z]{3}\d{4}|\bOU\b|\bE\b/g) || [];
+  let i = 0;
+  const ou = () => {
+    const filhos = [e()];
+    while (tokens[i] === 'OU') { i++; filhos.push(e()); }
+    return filhos.length === 1 ? filhos[0] : { op: 'ou', filhos };
+  };
+  const e = () => {
+    const filhos = [atomo()];
+    while (tokens[i] === 'E') { i++; filhos.push(atomo()); }
+    return filhos.length === 1 ? filhos[0] : { op: 'e', filhos };
+  };
+  const atomo = () => {
+    if (tokens[i] === '(') { i++; const n = ou(); if (tokens[i] === ')') i++; return n; }
+    return { codigo: tokens[i++] };
+  };
+  return tokens.length ? ou() : null;
+}
+const codigosDaExpressao = (no) => (!no ? [] : no.codigo ? [no.codigo] : no.filhos.flatMap(codigosDaExpressao));
+
+// Diz se uma disciplina conta como feita: o próprio código ou uma equivalente
+// (equivalências vêm da disciplina citada: comps[codigo].equiv).
+function cumpriu(codigo, feitas, comps = {}) {
+  if (feitas.has(codigo)) return true;
+  const eq = analisarExpressao(comps[codigo]?.equiv);
+  return !!eq && avaliarExpressao(eq, (c) => feitas.has(c));
+}
+function avaliarExpressao(no, ok) {
+  if (!no) return true;
+  if (no.codigo) return ok(no.codigo);
+  return no.op === 'ou' ? no.filhos.some((f) => avaliarExpressao(f, ok)) : no.filhos.every((f) => avaliarExpressao(f, ok));
+}
+// Situação dos requisitos de uma disciplina.
+// → {coletado, pre: true/false/null, co: true/false/null, faltam: [códigos que resolveriam]}
+function situacaoRequisitos(c, feitas, comps = {}, naGrade = new Set()) {
+  if (!c?.requisitos_ok) return { coletado: false, pre: null, co: null, faltam: [] };
+  const pre = analisarExpressao(c.pre), co = analisarExpressao(c.co);
+  const okPre = (x) => cumpriu(x, feitas, comps);
+  const okCo = (x) => okPre(x) || naGrade.has(x);
+  const preOk = pre ? avaliarExpressao(pre, okPre) : null;
+  const coOk = co ? avaliarExpressao(co, okCo) : null;
+  const faltam = [
+    ...(preOk === false ? codigosDaExpressao(pre).filter((x) => !okPre(x)) : []),
+    ...(coOk === false ? codigosDaExpressao(co).filter((x) => !okCo(x)) : []),
+  ];
+  return { coletado: true, pre: preOk, co: coOk, faltam: [...new Set(faltam)] };
+}

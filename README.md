@@ -49,6 +49,7 @@ Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
 | **2. Sugestão de obrigatórias** | Mostra as obrigatórias do semestre escolhido. Opcionalmente, também as de semestres anteriores. Dá para buscar e adicionar qualquer outra disciplina do currículo. |
 | **3. Turmas e horários** | Cada disciplina lista as turmas da oferta, com horário, docente, local e vagas livres. Passe o mouse para ver a turma na grade antes de escolher. |
 | **4. Choques de horário** | A grade semanal é montada ao lado, e os conflitos aparecem em vermelho tanto na grade quanto na turma. |
+| **Perfil e matérias feitas** | Na primeira vez você marca as matérias que já fez (por semestre, com atalhos). Fica no seu perfil (na conta, com login) e pode ser editado em **Meu perfil**, onde também se troca de currículo. A grade esconde o que você já fez e avisa quando falta pré-requisito. |
 | **5. Grades salvas** | Salve com nome ("Plano A"), reabra, duplique para testar outra combinação, edite e exclua. |
 | **6. Exportar PNG** | Gera uma imagem da grade com legenda (horário, local e docente), pronta para mandar no grupo. |
 | **7. Copiar link** | Gera um link com a grade dentro. Quem abre vê a mesma grade e pode salvar uma cópia. |
@@ -198,6 +199,7 @@ Padrões de segurança adotados:
 - **ID token com nonce**: a cada login o site gera um nonce aleatório, o Google assina o hash dele dentro do token e o Supabase confere. Um token roubado não pode ser reaproveitado.
 - Reserva por redirecionamento com **PKCE** (`flowType: 'pkce'`), sem token na URL; `prompt=select_account` para computador compartilhado.
 - No navegador vai só a **chave anon/publishable**. A `service_role` nunca entra no repositório nem no site.
+- Tabela `public.perfis` (curso, currículo e matérias feitas, uma linha por pessoa) com as mesmas regras de RLS.
 - Tabela `public.grades` com **RLS ligada e forçada**: cada usuário só lê/escreve as próprias linhas (`(select auth.uid()) = user_id`); o papel `anon` não tem acesso. Limites no banco: formato do id, tamanho do nome e do JSON, 100 grades por usuário. Ver `supabase/migrations/`.
 - `apagar_minha_conta()` (security definer, `search_path` vazio, sem parâmetros) permite ao usuário apagar conta e dados (LGPD).
 - Ao **sair**, as grades da conta são removidas deste navegador.
@@ -209,7 +211,7 @@ Padrões de segurança adotados:
 ### Configurando o Supabase
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
-2. No **SQL Editor**, rode `supabase/migrations/20261217000000_grades.sql`.
+2. No **SQL Editor**, rode `supabase/migrations/20261217000000_grades.sql` e depois `20261218000000_perfis.sql`.
 3. No Google Cloud Console (Google Auth Platform):
    - **Branding**: nome do app, e-mail de suporte, links de privacidade e termos. Não envie logo (exigiria verificação).
    - **Clientes**: crie um **ID do cliente OAuth** (Aplicativo da Web). Origens JavaScript: `https://unbplanning.vercel.app` (e a prévia, se quiser testar). URI de redirecionamento: `https://<projeto>.supabase.co/auth/v1/callback`.
@@ -264,7 +266,7 @@ unbplanning/
 │   ├── horario.py         # converte os códigos de horário do SIGAA
 │   ├── cursos.py, db.py   # lista de cursos e conexão/migração
 │   └── schema.sql
-├── supabase/migrations/   # tabela grades, RLS e apagar_minha_conta()
+├── supabase/migrations/   # tabelas grades e perfis, RLS e apagar_minha_conta()
 ├── dados/grade.db         # banco SQLite
 ├── tests/                 # pytest
 ├── docs/img/              # imagens deste README
@@ -293,7 +295,7 @@ SQLite, com o esquema em `extrator/schema.sql`:
 - [x] Link de compartilhamento
 - [x] Login com Google e sincronização entre aparelhos (opcional)
 - [ ] Coletar os pré-requisitos (o coletor já está pronto)
-- [ ] Marcar as disciplinas já cursadas e sugerir com base nos pré-requisitos
+- [x] Perfil com as disciplinas já cursadas e conferência de pré-requisitos
 - [ ] Conferir a tabela de horários com o calendário oficial
 
 ---
