@@ -53,19 +53,43 @@ function escolherCurriculo(id, semestre) {
   for (let i = 1; i <= n; i++) sel.append(el('option', { value: i }, `${i}º semestre`));
   escolha.semestre = Math.min(semestre || escolha.semestre || 1, n);
   sel.value = escolha.semestre;
+  renderAvisoPerfil();
   $('dica-curriculo').textContent = curso.curriculos.length > 1
     ? 'Não sabe qual é o seu currículo? Ele aparece no seu histórico do SIGAA. Quem entrou recentemente costuma estar no mais novo.'
     : '';
 }
 
 function continuar() {
+  const perfil = carregarPerfil();
   const antigo = carregarSalvo();
   const mesmo = antigo.curriculo === escolha.curriculo;
   gravarSalvo({
     ...(mesmo ? antigo : {}), // trocar de currículo começa uma grade nova
     curso: escolha.curso, curriculo: escolha.curriculo, semestre: escolha.semestre,
   });
+  // Primeira vez: o curso e o currículo viram o perfil e a pessoa marca o que já fez.
+  if (!perfil?.curriculo) {
+    gravarPerfil({ ...(perfil || {}), curso: escolha.curso, curriculo: escolha.curriculo, feitas: perfil?.feitas || [] });
+    location.href = 'perfil.html?inicio=1';
+    return;
+  }
   location.href = 'grade.html';
+}
+
+// Aviso quando o currículo escolhido não é o do perfil (ex.: olhando outro curso).
+function renderAvisoPerfil() {
+  const p = carregarPerfil();
+  const aviso = $('aviso-perfil');
+  if (!aviso) return;
+  const diferente = p?.curriculo && escolha.curriculo && p.curriculo !== escolha.curriculo;
+  aviso.hidden = !diferente;
+  if (diferente) {
+    const c = indice.cursos.find((x) => x.id === p.curso);
+    const r = c?.curriculos.find((x) => x.id === p.curriculo);
+    aviso.replaceChildren('Seu perfil está em ', el('b', {}, `${c ? titulo(c.nome) : 'outro curso'}${r ? ` (${r.codigo})` : ''}`),
+      '. Esta grade vai usar o currículo escolhido aqui, mas o perfil não muda. Mudou de currículo de verdade? Troque em ',
+      el('a', { href: 'perfil.html' }, 'Meu perfil'), '.');
+  }
 }
 
 function renderSalvas() {
@@ -102,7 +126,9 @@ async function iniciar() {
     $('aviso-curso').hidden = false;
   }
   renderSalvas();
-  const s = carregarSalvo();
+  // O perfil manda no curso e no currículo; a última grade de trabalho só completa o semestre.
+  const salvo = carregarSalvo(), p = carregarPerfil();
+  const s = p?.curso ? { ...salvo, curso: p.curso, curriculo: p.curriculo, ...(salvo.curriculo === p.curriculo ? {} : { semestre: 1 }) } : salvo;
   if (s.curso && indice.cursos.some((c) => c.id === s.curso)) escolherCurso(s.curso, s);
   else renderCursos();
 }

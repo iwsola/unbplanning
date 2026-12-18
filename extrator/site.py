@@ -122,11 +122,23 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
     _escrever(destino / "curriculo" / f"{cid}.json", {"id": cid, "componentes": componentes, "outros": nomes})
 
 
+# Departamentos coletados primeiro (TI, engenharias e exatas, prioridade do projeto).
+PRIORIDADE_DEPTOS = ("CIC", "ENE", "ENM", "ENC", "EPR", "FGA", "MAT", "EST", "FIS", "IQD", "QUI", "GEO", "ENQ", "FTD", "FAU")
+
+
 def codigos_para_requisitos(con: sqlite3.Connection, todos: bool = False) -> list[str]:
-    """Disciplinas cujos requisitos ainda faltam: obrigatórias e optativas com turma no semestre."""
+    """Disciplinas cujos requisitos ainda faltam: obrigatórias e optativas com turma no semestre.
+
+    Ordem: primeiro as que têm turma no semestre (são as que a pessoa vai escolher),
+    dentro disso os departamentos de PRIORIDADE_DEPTOS, depois o resto por código.
+    """
     filtro = "" if todos else "AND c.requisitos_coletados_em IS NULL"
-    return [r[0] for r in con.execute(
-        "SELECT DISTINCT c.codigo FROM componente c JOIN curriculo_componente cc ON cc.componente_codigo = c.codigo "
+    linhas = con.execute(
+        "SELECT DISTINCT c.codigo, EXISTS (SELECT 1 FROM turma t WHERE t.componente_codigo = c.codigo) AS ofertada "
+        "FROM componente c JOIN curriculo_componente cc ON cc.componente_codigo = c.codigo "
         "WHERE (cc.tipo = 'obrigatoria' OR EXISTS (SELECT 1 FROM turma t WHERE t.componente_codigo = c.codigo)) "
-        f"{filtro} ORDER BY c.codigo"
-    )]
+        f"{filtro}"
+    ).fetchall()
+    prio = {d: i for i, d in enumerate(PRIORIDADE_DEPTOS)}
+    linhas.sort(key=lambda r: (-r[1], prio.get(r[0][:3], len(prio)), r[0]))
+    return [r[0] for r in linhas]
