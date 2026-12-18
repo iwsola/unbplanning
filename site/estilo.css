@@ -245,7 +245,10 @@ h2 { font-size: 1.1rem; margin: 0; }
 .mini-grade th button { border: 0; background: none; color: var(--suave); font-size: .78rem; font-weight: 600; padding: 2px 4px; border-radius: 4px; }
 .mini-grade th button:hover { color: var(--texto); background: var(--hover); }
 .mini-grade tbody th { text-align: right; }
-.mini-grade .celula { width: 38px; height: 24px; border: 1px solid var(--borda); background: var(--campo); border-radius: 5px; display: block; }
+.mini-grade tbody th button { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mini-grade tbody th small { display: block; font-weight: 400; font-size: .68rem; opacity: .8; }
+.mini-grade tr.quebra td, .mini-grade tr.quebra th { padding-top: 6px; }
+.mini-grade .celula { width: 38px; height: 22px; border: 1px solid var(--borda); background: var(--campo); border-radius: 5px; display: block; }
 .mini-grade .celula:hover { border-color: var(--primaria); }
 .mini-grade .celula.marcada { background: var(--primaria); border-color: var(--primaria); }
 .link-botao { border: 0; background: none; color: var(--primaria); padding: 4px 0; font-size: .85rem; text-decoration: underline; }
