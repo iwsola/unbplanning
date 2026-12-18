@@ -538,3 +538,8 @@ a.botao-link { display: inline; }
 .chips-feitas .x { border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
 .rodape-perfil { margin-top: 18px; }
 .rodape-perfil p { flex: 1 1 260px; order: 0; flex-basis: auto; }
+.optativas-feitas { margin-top: 8px; }
+.filtro-opt-feitas { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); margin-bottom: 8px; }
+.optativas-feitas .lista-feitas { max-height: 420px; overflow: auto; }
+.equivalencias .suave { font-size: .78rem; }
+.equivalentes .eq-feita { color: var(--ok); font-weight: 600; }

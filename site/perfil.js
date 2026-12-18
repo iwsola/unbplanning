@@ -129,13 +129,18 @@ function semestreSugerido() {
 function linhaFeita(c, feitas, cs) {
   const marcada = feitas.has(c.codigo);
   const porEquivalencia = !marcada && cumpriu(c.codigo, feitas, cs);
+  const eqs = codigosDaExpressao(analisarExpressao(c.equiv));
+  const nomeDe = (x) => cs[x]?.nome || dados.outros?.[x];
+  const equivalentes = eqs.length ? el('span', { class: 'equivalentes' }, ' · equivale a ',
+    eqs.flatMap((x, i) => [i ? (i === eqs.length - 1 ? ' ou ' : ', ') : '',
+      el('span', { class: feitas.has(x) ? 'eq-feita' : null, title: nomeDe(x) ? titulo(nomeDe(x)) : null }, x, feitas.has(x) ? ' ✓' : '')])) : null;
   const id = `f-${c.codigo}`;
   return el('li', { class: `item-feita${marcada || porEquivalencia ? ' feita' : ''}` },
     el('input', { type: 'checkbox', id, checked: marcada || porEquivalencia, disabled: porEquivalencia,
       onchange: (ev) => marcar(c.codigo, ev.target.checked) }),
     el('label', { for: id },
       el('b', {}, c.codigo), ' ', titulo(c.nome),
-      el('small', {}, [c.ch ? ` · ${c.ch}h` : '', porEquivalencia ? ' · cumprida por equivalência' : ''].join(''))));
+      el('small', {}, [c.ch ? ` · ${c.ch}h` : '', porEquivalencia ? ' · cumprida por equivalência' : ''].join(''), equivalentes)));
 }
 
 function renderFeitas() {
@@ -168,15 +173,18 @@ function renderFeitas() {
     caixa.append(det);
   }
 
-  // Optativas e disciplinas de fora do currículo que estão marcadas.
-  const obrigSet = new Set(obrig.map((c) => c.codigo));
-  const extras = perfil.feitas.filter((c) => !obrigSet.has(c));
+  renderOptativas(feitas, cs);
+
+  // Disciplinas marcadas que não estão neste currículo (ex.: de um currículo anterior).
+  const doCurriculo = new Set(dados.componentes.map((c) => c.codigo));
+  const extras = perfil.feitas.filter((c) => !doCurriculo.has(c));
   const outras = $('outras-feitas');
   outras.replaceChildren();
   if (extras.length) {
-    outras.append(el('h4', { class: 'subtitulo' }, `Optativas e outras disciplinas (${extras.length})`),
+    outras.append(el('h4', { class: 'subtitulo' }, `Fora deste currículo (${extras.length})`),
+      el('p', { class: 'suave pequeno' }, 'Ficam no perfil e contam para pré-requisitos e equivalências.'),
       el('ul', { class: 'chips-feitas' }, extras.map((cod) => {
-        const nome = cs[cod]?.nome || dados.outros?.[cod];
+        const nome = dados.outros?.[cod];
         return el('li', { class: 'chip ok' }, el('b', {}, cod), nome ? ` ${titulo(nome)}` : '',
           el('button', { type: 'button', class: 'x', title: 'Desmarcar', 'aria-label': `Desmarcar ${cod}`, onclick: () => marcar(cod, false) }, '×'));
       })));
@@ -184,7 +192,7 @@ function renderFeitas() {
 
   // Progresso.
   const feitasObrig = obrig.filter((c) => cumpriu(c.codigo, feitas, cs));
-  const chFeita = dados.componentes.filter((c) => feitas.has(c.codigo)).reduce((s, c) => s + (c.ch || 0), 0);
+  const chFeita = dados.componentes.filter((c) => cumpriu(c.codigo, feitas, cs)).reduce((s, c) => s + (c.ch || 0), 0);
   const pct = obrig.length ? Math.round((100 * feitasObrig.length) / obrig.length) : 0;
   $('progresso').replaceChildren(
     el('span', {}, `${feitasObrig.length} de ${obrig.length} obrigatórias${chFeita ? ` · ${chFeita}h` : ''}`),
@@ -195,6 +203,31 @@ function renderFeitas() {
     : sug ? `Pelo que você marcou, a próxima obrigatória pendente é do ${sug}º semestre.`
       : 'Você marcou todas as obrigatórias do currículo. 🎉';
 }
+
+// Optativas do currículo: lista com filtro e a carga horária optativa já cumprida.
+let optAberta = false;
+function renderOptativas(feitas, cs) {
+  const opts = dados.componentes.filter((c) => c.tipo !== 'obrigatoria')
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const det = $('optativas-feitas');
+  det.hidden = !opts.length;
+  if (!opts.length) return;
+  const marcadas = opts.filter((c) => feitas.has(c.codigo));
+  const chFeita = marcadas.reduce((s, c) => s + (c.ch || 0), 0);
+  const minima = curriculoAtual()?.ch_optativa || 0;
+  $('contagem-opt').textContent = minima ? `${chFeita}h de ${minima}h` : `${marcadas.length} marcada${marcadas.length === 1 ? '' : 's'}`;
+  $('contagem-opt').classList.toggle('completo', !!minima && chFeita >= minima);
+  $('meta-opt').textContent = (minima
+    ? `O currículo pede pelo menos ${minima}h de optativas. `
+    : '') + `${opts.length} optativas neste currículo.`;
+  if (optAberta) det.open = true;
+  const q = normal($('filtro-opt-feitas').value.trim());
+  const visiveis = q ? opts.filter((c) => normal(c.codigo).includes(q) || normal(c.nome).includes(q)) : opts;
+  $('lista-opt-feitas').replaceChildren(...(visiveis.length
+    ? visiveis.map((c) => linhaFeita(c, feitas, cs))
+    : [el('li', { class: 'vazio' }, 'Nenhuma optativa com esse nome.')]));
+}
+const curriculoAtual = () => cursoDe(perfil.curso)?.curriculos.find((r) => r.id === perfil.curriculo);
 
 // Busca para marcar optativas ou qualquer disciplina pelo código.
 function configurarBusca() {
@@ -264,6 +297,8 @@ async function iniciar() {
     carregarCurriculo();
   });
   $('continuar').addEventListener('click', continuar);
+  $('optativas-feitas').addEventListener('toggle', (ev) => { optAberta = ev.target.open; });
+  $('filtro-opt-feitas').addEventListener('input', () => renderOptativas(new Set(perfil.feitas), comps()));
   configurarBusca();
   renderOndeSalva();
   renderCursoResumo();

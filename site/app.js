@@ -52,23 +52,26 @@ function conflitos(turma, codigoProprio) {
 }
 
 // ---------- Expressão de requisitos (analisarExpressao fica em comum.js) ----------
-function renderExpressao(no, comp, pai) {
+// neutro: equivalências (não falta nada; só marca com ✓ a que você já fez).
+function renderExpressao(no, comp, pai, neutro = false) {
   if (!no) return null;
-  if (no.codigo) return chipRequisito(no.codigo);
+  if (no.codigo) return chipRequisito(no.codigo, neutro);
   const partes = [];
   no.filhos.forEach((f, k) => {
     if (k) partes.push(el('span', { class: 'op' }, no.op));
-    partes.push(renderExpressao(f, comp, no.op));
+    partes.push(renderExpressao(f, comp, no.op, neutro));
   });
   const grupo = el('span', { class: 'grupo' }, partes);
   return pai === 'e' && no.op === 'ou' ? el('span', { class: 'grupo' }, '(', grupo, ')') : grupo;
 }
 
-function chipRequisito(codigo) {
+function chipRequisito(codigo, neutro = false) {
   const c = porCodigo()[codigo];
   const nome = c ? c.nome : estado.dados.outros?.[codigo];
   let classe = 'chip', dica = '';
-  if (temPerfil()) {
+  if (neutro) {
+    if (temPerfil() && estado.feitas.has(codigo)) { classe += ' ok'; dica = 'Você já fez'; }
+  } else if (temPerfil()) {
     // Com perfil: confere com as matérias marcadas como feitas.
     if (jaFez(codigo)) { classe += ' ok'; dica = estado.feitas.has(codigo) ? 'Você já fez' : 'Cumprida por equivalência'; }
     else if (estado.escolhidas[codigo]) { classe += ' alerta'; dica = 'Está na grade deste semestre'; }
@@ -78,7 +81,8 @@ function chipRequisito(codigo) {
     else { classe += ' alerta'; dica = `${c.semestre}º semestre do fluxo`; }
   }
   return el('span', { class: classe, title: dica || null },
-    temPerfil() ? el('span', { class: 'marca-chip', 'aria-label': dica }, jaFez(codigo) ? '✓ ' : estado.escolhidas[codigo] ? '' : '✗ ') : null,
+    neutro ? (estado.feitas.has(codigo) ? el('span', { class: 'marca-chip' }, '✓ ') : null)
+      : temPerfil() ? el('span', { class: 'marca-chip', 'aria-label': dica }, jaFez(codigo) ? '✓ ' : estado.escolhidas[codigo] ? '' : '✗ ') : null,
     el('b', {}, codigo), nome ? ' ' + titulo(nome) : '', c?.semestre ? el('small', {}, ` · ${c.semestre}º sem`) : '');
 }
 
@@ -265,7 +269,7 @@ function cartao(c, removivel = false) {
   const cab = el('div', { class: 'cartao-topo' },
     el('div', {},
       el('div', { class: 'codigo' }, c.codigo, el('span', { class: 'etiqueta' }, tipo), c.ch ? el('span', { class: 'etiqueta' }, `${c.ch}h`) : null,
-        feita ? el('span', { class: 'etiqueta etiqueta-feita' }, '✓ Você já fez') : null),
+        feita ? el('span', { class: 'etiqueta etiqueta-feita' }, estado.feitas.has(c.codigo) ? '✓ Você já fez' : '✓ Feita por equivalência') : null),
       el('h4', {}, titulo(c.nome))),
     removivel && !escolhida ? el('button', { class: 'x', title: 'Remover da lista', 'aria-label': 'Remover', onclick: () => {
       estado.extras = estado.extras.filter((x) => x !== c.codigo); salvar(); renderLista();
@@ -280,6 +284,9 @@ function cartao(c, removivel = false) {
       arvore ? renderExpressao(arvore, c) : el('span', { class: 'nenhum' }, 'nenhum'));
     const co = analisarExpressao(c.co);
     if (co) req.append(el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ', renderExpressao(co, c)));
+    const eq = analisarExpressao(c.equiv);
+    if (eq) req.append(el('div', { class: 'equivalencias' }, el('span', { class: 'rotulo' }, 'Equivalentes:'), ' ', renderExpressao(eq, c, undefined, true),
+      el('small', { class: 'suave' }, ' · ter feito uma delas conta como esta')));
     if (temPerfil() && !feita && (arvore || co)) req.append(statusRequisitos(c));
   }
   req.append(el('div', { class: 'linha-feita' }, el('button', {
