@@ -8,6 +8,8 @@ const estado = {
   aberta: null, // id da grade salva que está sendo editada
   aba: 'obrig', // 'obrig' | 'opt'
   soOfertadas: true,
+  soCabem: false, // optativas: só turmas sem choque com a grade
+  horarios: null, // optativas: Set de "dia+turno" permitidos ("2M"); null = qualquer horário
   destaque: null, // código da disciplina aberta no popup
   feitas: materiasFeitas(), // do perfil: matérias que a pessoa já fez
   mostrarFeitas: false,
@@ -117,6 +119,8 @@ async function iniciar() {
   $('aba-obrig').addEventListener('click', () => trocarAba('obrig'));
   $('aba-opt').addEventListener('click', () => trocarAba('opt'));
   $('so-ofertadas').addEventListener('change', (ev) => { estado.soOfertadas = ev.target.checked; renderLista(); });
+  $('so-cabem').addEventListener('change', (ev) => { estado.soCabem = ev.target.checked; renderLista(); });
+  $('limpar-horario').addEventListener('click', () => { estado.horarios = null; renderLista(); });
   configurarDestaque();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
@@ -285,12 +289,16 @@ function cartao(c, removivel = false) {
 
   const turmas = el('ul', { class: 'turmas' });
   if (!c.turmas.length) turmas.append(el('li', { class: 'vazio' }, 'Sem turmas ofertadas neste semestre.'));
-  for (const t of c.turmas) {
+  // Com filtro de horário nas optativas, as turmas que cabem vêm primeiro.
+  const filtrando = c.tipo !== 'obrigatoria' && estado.aba === 'opt' && filtroHorarioAtivo();
+  const ordem = filtrando ? [...c.turmas].sort((a, b) => turmaNoHorario(b, c.codigo) - turmaNoHorario(a, c.codigo)) : c.turmas;
+  for (const t of ordem) {
     const ativa = escolhida && escolhida.turma === t.turma;
     const choques = ativa ? [] : conflitos(t, c.codigo);
+    const fora = !ativa && filtrando && !turmaNoHorario(t, c.codigo);
     const vagas = t.vagas != null ? `${Math.max(0, t.vagas - (t.ocupadas || 0))} vagas livres de ${t.vagas}` : '';
     turmas.append(el('li', {
-      class: `turma${ativa ? ' ativa' : ''}${choques.length ? ' choque' : ''}`,
+      class: `turma${ativa ? ' ativa' : ''}${choques.length ? ' choque' : ''}${fora ? ' fora' : ''}`,
       style: ativa ? `--cor:${cor}` : null,
       onmouseenter: () => { estado.previa = { codigo: c.codigo, turma: t }; renderGrade(); },
       onmouseleave: () => { estado.previa = null; renderGrade(); },
@@ -317,35 +325,105 @@ function statusRequisitos(c) {
     : el('div', { class: 'status-req alerta' }, `⚠ Co-requisito: curse junto neste semestre (${lista})`);
 }
 
+// ---------- Busca de optativas por horário ----------
+const TURNOS = { M: 'Manhã', T: 'Tarde', N: 'Noite' };
+const filtroHorarioAtivo = () => estado.soCabem || !!estado.horarios;
+
+// A turma passa se todas as aulas caem nos dias/turnos marcados e,
+// com "cabem na grade", se não choca com nenhuma turma escolhida.
+function turmaNoHorario(t, codigo) {
+  if (!t.aulas?.length) return false; // turma sem horário definido
+  if (estado.horarios && !t.aulas.every((a) => estado.horarios.has(a.slice(0, 2)))) return false;
+  if (estado.soCabem && conflitos(t, codigo).length) return false;
+  return true;
+}
+
+// Clique num horário vazio da grade: lista as optativas que cabem ali.
+function buscarOptativasEm(chave) {
+  estado.horarios = new Set([chave]);
+  estado.soCabem = true;
+  trocarAba('opt');
+  $('filtro-horario').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function alternarHorarios(chaves) {
+  const total = Object.keys(DIAS).length * Object.keys(TURNOS).length;
+  let novo;
+  if (!estado.horarios) novo = new Set(chaves); // de "qualquer horário": fica só o que foi clicado
+  else {
+    novo = new Set(estado.horarios);
+    const todasLigadas = chaves.every((c) => novo.has(c));
+    chaves.forEach((c) => (todasLigadas ? novo.delete(c) : novo.add(c)));
+  }
+  estado.horarios = !novo.size || novo.size === total ? null : novo;
+  renderLista();
+}
+
+function renderMiniGrade() {
+  const tab = $('mini-grade');
+  const h = estado.horarios;
+  const on = (c) => !h || h.has(c);
+  const dias = Object.keys(DIAS);
+  tab.innerHTML = '';
+  tab.append(el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {},
+    el('button', { type: 'button', title: `Alternar ${DIAS[d]}`, onclick: () => alternarHorarios(Object.keys(TURNOS).map((k) => d + k)) }, DIAS[d]))))));
+  tab.append(el('tbody', {}, Object.entries(TURNOS).map(([k, nome]) => el('tr', {},
+    el('th', {}, el('button', { type: 'button', title: `Alternar ${nome.toLowerCase()}`, onclick: () => alternarHorarios(dias.map((d) => d + k)) }, nome)),
+    dias.map((d) => el('td', {}, el('button', {
+      type: 'button', class: `celula${h && on(d + k) ? ' marcada' : ''}`, 'aria-pressed': h && on(d + k) ? 'true' : 'false',
+      'aria-label': `${DIAS[d]} ${nome.toLowerCase()}`, onclick: () => alternarHorarios([d + k]),
+    })))))));
+  $('limpar-horario').hidden = !h;
+  $('resumo-horario').textContent = h ? `· ${h.size} turno${h.size > 1 ? 's' : ''} marcado${h.size > 1 ? 's' : ''}` : '· qualquer horário';
+  if (h) $('filtro-horario').open = true;
+}
+
 // Lista compacta das optativas: um clique abre a disciplina em destaque.
 function renderOptativas(lista, opts) {
   const { ano, periodo } = estado.indice;
   $('rotulo-ofertadas').textContent = ano ? `Só as que têm turma em ${ano}.${periodo}` : 'Só as que têm turma neste semestre';
+  $('so-cabem').checked = estado.soCabem;
+  renderMiniGrade();
+  const porHorario = filtroHorarioAtivo();
+  // Turmas que passam no filtro de horário (todas, sem filtro).
+  const noHorario = new Map(opts.map((c) => [c.codigo, porHorario ? c.turmas.filter((t) => turmaNoHorario(t, c.codigo)) : c.turmas]));
   const ofertadas = opts.filter((c) => c.turmas.length);
-  const visiveis = (estado.soOfertadas ? ofertadas : opts)
-    .slice().sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  $('titulo-lista').textContent = estado.soOfertadas
-    ? `Optativas com turma (${ofertadas.length} de ${opts.length})`
-    : `Optativas do currículo (${opts.length})`;
+  let visiveis = estado.soOfertadas || porHorario ? ofertadas : opts;
+  // Disciplina já na grade continua visível para não sumir ao escolher a turma.
+  if (porHorario) visiveis = visiveis.filter((c) => noHorario.get(c.codigo).length || estado.escolhidas[c.codigo]);
+  visiveis = visiveis.slice().sort((a, b) => (b.turmas.length > 0) - (a.turmas.length > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  $('titulo-lista').textContent = porHorario
+    ? `Optativas no horário (${visiveis.length} de ${ofertadas.length} com turma)`
+    : estado.soOfertadas
+      ? `Optativas com turma (${ofertadas.length} de ${opts.length})`
+      : `Optativas do currículo (${opts.length})`;
   if (!visiveis.length) {
-    lista.append(el('p', { class: 'vazio' }, estado.soOfertadas
-      ? 'Nenhuma optativa deste currículo tem turma neste semestre. Desmarque o filtro para ver todas.'
-      : 'Este currículo não tem optativas cadastradas.'));
+    lista.append(el('p', { class: 'vazio' }, porHorario
+      ? 'Nenhuma optativa tem turma nesses horários. Marque mais dias e turnos ou desmarque “cabem na minha grade”.'
+      : estado.soOfertadas
+        ? 'Nenhuma optativa deste currículo tem turma neste semestre. Desmarque o filtro para ver todas.'
+        : 'Este currículo não tem optativas cadastradas.'));
     return;
   }
   const ul = el('ul', { class: 'lista-optativas' });
   for (const c of visiveis) {
     const t = estado.escolhidas[c.codigo];
+    const boas = noHorario.get(c.codigo);
+    let meta;
+    if (t) meta = `Na grade · T${t.turma}`;
+    else if (!c.turmas.length) meta = 'sem turma';
+    else if (porHorario) meta = `${boas.length} de ${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}`;
+    else meta = `${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}`;
     ul.append(el('li', {}, el('button', {
       type: 'button', class: `linha-opt${t ? ' escolhida' : ''}`, style: t ? `--cor:${corDe(c.codigo)}` : null,
       onclick: () => abrirDestaque(c.codigo),
     },
       el('span', { class: 'cod' }, c.codigo),
-      el('span', { class: 'nome' }, titulo(c.nome)),
+      el('span', { class: 'nome' }, titulo(c.nome),
+        porHorario && !t && boas.length ? el('small', { class: 'horarios-opt' }, boas.slice(0, 3).map((x) => `T${x.turma}: ${descreverHorario(x.horario)}`).join(' · ') + (boas.length > 3 ? ` · +${boas.length - 3}` : '')) : null),
       el('span', { class: 'meta' }, [c.ch ? `${c.ch}h` : null,
         temPerfil() && jaFez(c.codigo) ? '✓ feita' : temPerfil() && requisitosDe(c).pre === false ? '⚠ falta pré-requisito' : null,
-        t ? `Na grade · T${t.turma}` : c.turmas.length ? `${c.turmas.length} turma${c.turmas.length > 1 ? 's' : ''}` : 'sem turma',
-      ].filter(Boolean).join(' · ')))));
+        meta].filter(Boolean).join(' · ')))));
   }
   lista.append(ul);
 }
@@ -444,7 +522,10 @@ function renderGrade() {
       el('th', { class: 'hora' }, el('span', {}, ini), el('small', {}, k)),
       dias.map((d) => {
         const itens = ocupacao[`${d}${k}`] || [];
-        if (!itens.length) return el('td', {});
+        if (!itens.length) return el('td', {
+          class: 'livre', title: `Buscar optativas para ${DIAS[d]} ${TURNOS[k[0]].toLowerCase()}`,
+          onclick: () => buscarOptativasEm(d + k[0]),
+        });
         const choque = itens.length > 1;
         return el('td', { class: choque ? 'choque' : null },
           itens.map(({ codigo, t, previa }) => el('div', {

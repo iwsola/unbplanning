@@ -235,7 +235,24 @@ h2 { font-size: 1.1rem; margin: 0; }
 .aba { border: 0; background: none; color: var(--suave); padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: .9rem; }
 .aba[aria-selected="true"] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px var(--sombra); }
 .aba .qtd { font-weight: 400; color: var(--suave); }
-.filtro-opt { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.filtro-opt { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+.filtro-opt .check { display: flex; align-items: center; gap: 8px; }
+.filtro-horario { border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; background: var(--cartao); }
+.filtro-horario summary { cursor: pointer; font-weight: 600; }
+.filtro-horario .resumo-horario { font-weight: 400; color: var(--suave); }
+.filtro-horario .dica { margin: 6px 0; font-size: .8rem; color: var(--suave); }
+.mini-grade { border-collapse: separate; border-spacing: 3px; }
+.mini-grade th button { border: 0; background: none; color: var(--suave); font-size: .78rem; font-weight: 600; padding: 2px 4px; border-radius: 4px; }
+.mini-grade th button:hover { color: var(--texto); background: var(--hover); }
+.mini-grade tbody th { text-align: right; }
+.mini-grade .celula { width: 38px; height: 24px; border: 1px solid var(--borda); background: var(--campo); border-radius: 5px; display: block; }
+.mini-grade .celula:hover { border-color: var(--primaria); }
+.mini-grade .celula.marcada { background: var(--primaria); border-color: var(--primaria); }
+.link-botao { border: 0; background: none; color: var(--primaria); padding: 4px 0; font-size: .85rem; text-decoration: underline; }
+.linha-opt .horarios-opt { display: block; font-size: .78rem; font-weight: 400; color: var(--suave); margin-top: 2px; }
+.turma.fora { opacity: .5; }
+.grade td.livre { cursor: pointer; }
+.grade td.livre:hover { background: var(--realce); }
 .lista-optativas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .linha-opt { width: 100%; display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: center; text-align: left; background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
 .linha-opt:hover { background: var(--hover); border-color: var(--primaria); }
