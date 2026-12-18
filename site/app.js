@@ -9,7 +9,7 @@ const estado = {
   aba: 'obrig', // 'obrig' | 'opt'
   soOfertadas: true,
   soCabem: false, // optativas: só turmas sem choque com a grade
-  horarios: null, // optativas: Set de "dia+turno" permitidos ("2M"); null = qualquer horário
+  horarios: null, // optativas: Set de aulas permitidas ("2M1"); null = qualquer horário
   modoHorario: 'turno', // 'turno' (mini-grade) | 'codigo' (código SIGAA, ex.: 2M12)
   codigo: null, // {texto, slots: Set de "2M1", invalidos: [], modo: 'algum' | 'dentro'}
   destaque: null, // código da disciplina aberta no popup
@@ -351,6 +351,10 @@ function statusRequisitos(c) {
 
 // ---------- Busca de optativas por horário ----------
 const TURNOS = { M: 'Manhã', T: 'Tarde', N: 'Noite' };
+// Faixas de horário da mini-grade, como as aulas costumam ser montadas na UnB.
+const FAIXAS = [['M1', 'M2'], ['M3', 'M4'], ['M5', 'T1'], ['T2', 'T3'], ['T4', 'T5'], ['T6'], ['N1', 'N2'], ['N3', 'N4']]
+  .map((aulas) => ({ aulas, inicio: HORA[aulas[0]].inicio, fim: HORA[aulas.at(-1)].fim }));
+const faixaDe = (aula) => FAIXAS.find((f) => f.aulas.includes(aula));
 const codigoAtivo = () => estado.modoHorario === 'codigo' && !!estado.codigo?.slots.size;
 const turnoAtivo = () => estado.modoHorario === 'turno' && !!estado.horarios;
 const filtroHorarioAtivo = () => estado.soCabem || turnoAtivo() || codigoAtivo();
@@ -385,7 +389,7 @@ function trocarModoHorario(modo) {
 // código SIGAA digitado) e, com "cabem na grade", se não choca com a grade.
 function turmaNoHorario(t, codigo) {
   if (!t.aulas?.length) return false; // turma sem horário definido
-  if (turnoAtivo() && !t.aulas.every((a) => estado.horarios.has(a.slice(0, 2)))) return false;
+  if (turnoAtivo() && !t.aulas.every((a) => estado.horarios.has(a))) return false;
   if (codigoAtivo()) {
     const { slots, modo } = estado.codigo;
     if (modo === 'dentro' ? !t.aulas.every((a) => slots.has(a)) : !t.aulas.some((a) => slots.has(a))) return false;
@@ -394,17 +398,18 @@ function turmaNoHorario(t, codigo) {
   return true;
 }
 
-// Clique num horário vazio da grade: lista as optativas que cabem ali.
-function buscarOptativasEm(chave) {
+// Clique num horário vazio da grade: lista as optativas que cabem naquela faixa.
+function buscarOptativasEm(dia, aula) {
   estado.modoHorario = 'turno';
-  estado.horarios = new Set([chave]);
+  estado.horarios = new Set(faixaDe(aula).aulas.map((a) => dia + a));
   estado.soCabem = true;
   trocarAba('opt');
   $('filtro-horario').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+// estado.horarios guarda aulas ("2M1"); cada célula da mini-grade é uma faixa.
 function alternarHorarios(chaves) {
-  const total = Object.keys(DIAS).length * Object.keys(TURNOS).length;
+  const total = Object.keys(DIAS).length * AULAS.length;
   let novo;
   if (!estado.horarios) novo = new Set(chaves); // de "qualquer horário": fica só o que foi clicado
   else {
@@ -419,16 +424,18 @@ function alternarHorarios(chaves) {
 function renderMiniGrade() {
   const tab = $('mini-grade');
   const h = estado.horarios;
-  const on = (c) => !h || h.has(c);
   const dias = Object.keys(DIAS);
+  const chaves = (d, f) => f.aulas.map((a) => d + a);
+  const marcada = (d, f) => !!h && chaves(d, f).every((c) => h.has(c));
   tab.innerHTML = '';
   tab.append(el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {},
-    el('button', { type: 'button', title: `Alternar ${DIAS[d]}`, onclick: () => alternarHorarios(Object.keys(TURNOS).map((k) => d + k)) }, DIAS[d]))))));
-  tab.append(el('tbody', {}, Object.entries(TURNOS).map(([k, nome]) => el('tr', {},
-    el('th', {}, el('button', { type: 'button', title: `Alternar ${nome.toLowerCase()}`, onclick: () => alternarHorarios(dias.map((d) => d + k)) }, nome)),
+    el('button', { type: 'button', title: `Alternar ${DIAS[d]}`, onclick: () => alternarHorarios(FAIXAS.flatMap((f) => chaves(d, f))) }, DIAS[d]))))));
+  tab.append(el('tbody', {}, FAIXAS.map((f, i) => el('tr', { class: i && f.aulas[0][0] !== FAIXAS[i - 1].aulas[0][0] && f.aulas[0] !== 'T1' ? 'quebra' : null },
+    el('th', {}, el('button', { type: 'button', title: `Alternar ${f.inicio}–${f.fim} em todos os dias`, onclick: () => alternarHorarios(dias.flatMap((d) => chaves(d, f))) },
+      `${f.inicio}–${f.fim}`, el('small', {}, f.aulas.join(' ')))),
     dias.map((d) => el('td', {}, el('button', {
-      type: 'button', class: `celula${h && on(d + k) ? ' marcada' : ''}`, 'aria-pressed': h && on(d + k) ? 'true' : 'false',
-      'aria-label': `${DIAS[d]} ${nome.toLowerCase()}`, onclick: () => alternarHorarios([d + k]),
+      type: 'button', class: `celula${marcada(d, f) ? ' marcada' : ''}`, 'aria-pressed': marcada(d, f) ? 'true' : 'false',
+      'aria-label': `${DIAS[d]} ${f.inicio} a ${f.fim}`, title: `${DIAS[d]} ${f.inicio}–${f.fim}`, onclick: () => alternarHorarios(chaves(d, f)),
     })))))));
   const porCodigo = estado.modoHorario === 'codigo';
   $('modo-turno').setAttribute('aria-selected', !porCodigo);
@@ -444,7 +451,7 @@ function renderMiniGrade() {
   $('limpar-horario').hidden = !(porCodigo ? cod?.texto : h);
   $('resumo-horario').textContent = !ativo ? '· qualquer horário'
     : porCodigo ? `· ${descreverHorario(cod.texto.toUpperCase().split(/[\s,;]+/).filter((b) => RE_HORARIO.test(b)).join(' '))}`
-      : `· ${h.size} turno${h.size > 1 ? 's' : ''} marcado${h.size > 1 ? 's' : ''}`;
+      : (() => { const n = dias.reduce((s2, d) => s2 + FAIXAS.filter((f) => marcada(d, f)).length, 0); return `· ${n} horário${n > 1 ? 's' : ''} marcado${n > 1 ? 's' : ''}`; })();
   if (ativo) $('filtro-horario').open = true;
 }
 
@@ -604,8 +611,8 @@ function renderGrade() {
       dias.map((d) => {
         const itens = ocupacao[`${d}${k}`] || [];
         if (!itens.length) return el('td', {
-          class: 'livre', title: `Buscar optativas para ${DIAS[d]} ${TURNOS[k[0]].toLowerCase()}`,
-          onclick: () => buscarOptativasEm(d + k[0]),
+          class: 'livre', title: `Buscar optativas para ${DIAS[d]} ${faixaDe(k).inicio}–${faixaDe(k).fim}`,
+          onclick: () => buscarOptativasEm(d, k),
         });
         const choque = itens.length > 1;
         return el('td', { class: choque ? 'choque' : null },
