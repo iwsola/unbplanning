@@ -76,6 +76,7 @@ const Nuvem = (() => {
         emitir('conta-mudou');
       });
       document.addEventListener('grades-mudaram', () => agendar());
+      document.addEventListener('perfil-mudou', () => agendar());
       window.addEventListener('online', () => agendar(0));
       if (usuario) { gravarModo('conta'); agendar(0); }
     } catch (e) {
@@ -154,6 +155,7 @@ const Nuvem = (() => {
       gravarGrades(final, { silencioso: true });
       estadoSync = { texto: 'Grades sincronizadas', erro: false };
       emitir('grades-sincronizadas');
+      await sincronizarPerfil();
     } catch (e) {
       console.warn('[nuvem] sincronização', e);
       estadoSync = { texto: 'Não foi possível sincronizar agora. Suas grades continuam salvas neste navegador.', erro: true };
@@ -164,10 +166,36 @@ const Nuvem = (() => {
     }
   }
 
+  // Perfil (curso, currículo e matérias feitas): uma linha por usuário em public.perfis.
+  // Vale o lado com atualizadoEm mais recente. Se a tabela ainda não existir no
+  // banco, o perfil continua só neste navegador e as grades sincronizam normalmente.
+  async function sincronizarPerfil() {
+    try {
+      const { data, error } = await cliente.from('perfis').select('dados, atualizado_em').maybeSingle();
+      if (error) throw error;
+      const remoto = data ? validarPerfil({ ...(data.dados || {}), atualizadoEm: data.atualizado_em }) : null;
+      const local = carregarPerfil();
+      if (local && (!remoto || (local.atualizadoEm || '') > (remoto.atualizadoEm || ''))) {
+        const agora = local.atualizadoEm || new Date().toISOString();
+        const { error: e2 } = await cliente.from('perfis').upsert({
+          user_id: usuario.id, atualizado_em: agora,
+          dados: { curso: local.curso, curriculo: local.curriculo, feitas: local.feitas },
+        }, { onConflict: 'user_id' });
+        if (e2) throw e2;
+        gravarPerfil({ ...local, nuvemEm: agora }, { silencioso: true });
+      } else if (remoto && (!local || (remoto.atualizadoEm || '') > (local.atualizadoEm || ''))) {
+        gravarPerfil({ ...remoto, nuvemEm: remoto.atualizadoEm }, { silencioso: true });
+        emitir('perfil-sincronizado');
+      }
+    } catch (e) {
+      console.warn('[nuvem] perfil', e);
+    }
+  }
+
   async function entrar(destino = location.pathname) {
     if (!cliente) return;
     gravarModo('conta');
-    const pagina = /\/(curso|grade)\.html$/.test(destino) ? destino : '/curso.html';
+    const pagina = /\/(curso|grade|perfil)\.html$/.test(destino) ? destino : '/curso.html';
     const { error } = await cliente.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -186,6 +214,7 @@ const Nuvem = (() => {
     try { await sincronizar(); } catch { /* segue saindo */ }
     await cliente.auth.signOut({ scope: 'local' });
     gravarGrades(listarGrades().filter((g) => !g.nuvemEm), { silencioso: true });
+    if (carregarPerfil()?.nuvemEm) gravarPerfil(null, { silencioso: true });
     try { localStorage.removeItem(CHAVE_EXCLUIDAS); } catch { /* */ }
     gravarModo('convidado');
     usuario = null;
@@ -201,6 +230,8 @@ const Nuvem = (() => {
     const { error } = await cliente.rpc('apagar_minha_conta');
     if (error) { estadoSync = { texto: 'Não foi possível apagar seus dados agora.', erro: true }; emitir('conta-mudou'); return false; }
     gravarGrades(listarGrades().map(({ nuvemEm, ...g }) => g), { silencioso: true });
+    const p = carregarPerfil();
+    if (p) { const { nuvemEm, ...resto } = p; gravarPerfil(resto, { silencioso: true }); }
     await cliente.auth.signOut({ scope: 'local' });
     gravarModo('convidado');
     usuario = null;
@@ -326,12 +357,16 @@ function renderConta() {
     const menuEntrar = el('details', { class: 'menu-conta' },
       el('summary', { class: 'botao-conta botao-entrar', title: 'Entre para ter suas grades no PC e no celular' }, 'Entrar'),
       el('div', { class: 'menu-conta-painel' },
-        el('p', { class: 'conta-aviso' }, 'Entre para ter suas grades salvas no PC e no celular.'),
+        el('p', { class: 'conta-aviso' }, 'Entre para ter suas grades e o seu perfil salvos no PC e no celular.'),
         slot,
         el('p', { class: 'pequeno suave' }, 'Ao entrar, você concorda com os ', el('a', { href: 'termos.html' }, 'termos'),
           ' e a ', el('a', { href: 'privacidade.html' }, 'política de privacidade'), '.')));
     let desenhado = false;
     menuEntrar.addEventListener('toggle', () => { if (menuEntrar.open && !desenhado) { desenhado = true; Nuvem.botaoGoogle(slot, { largura: 270 }); } });
+    if (!document.body.classList.contains('pagina-perfil')) {
+      caixa.append(el('a', { class: 'botao-conta botao-perfil', href: 'perfil.html', title: 'Curso, currículo e matérias que você já fez' },
+        el('span', { 'aria-hidden': 'true' }, '🎓'), el('span', { class: 'conta-texto' }, 'Meu perfil')));
+    }
     caixa.append(menuEntrar);
     if (Nuvem.estado.erro && Nuvem.estado.texto) caixa.append(el('span', { class: 'conta-aviso erro', role: 'status' }, Nuvem.estado.texto));
     return;
@@ -353,10 +388,15 @@ function renderConta() {
     el('div', { class: 'menu-conta-painel' },
       el('p', { class: 'conta-email' }, email),
       el('p', { class: `conta-aviso${Nuvem.estado.erro ? ' erro' : ''}`, role: 'status' }, Nuvem.estado.texto || 'Grades sincronizadas'),
+      el('a', { class: 'item-menu', href: 'perfil.html' }, 'Meu perfil e matérias feitas'),
       el('button', { type: 'button', onclick: () => Nuvem.sincronizar() }, 'Sincronizar agora'),
       el('button', { type: 'button', onclick: () => Nuvem.sair() }, 'Sair'),
       el('p', { class: 'pequeno suave' }, 'Ao sair, as grades da conta são removidas deste navegador.'),
       apagar));
+  if (!document.body.classList.contains('pagina-perfil')) {
+    caixa.append(el('a', { class: 'botao-conta botao-perfil', href: 'perfil.html', title: 'Curso, currículo e matérias que você já fez' },
+      el('span', { 'aria-hidden': 'true' }, '🎓'), el('span', { class: 'conta-texto' }, 'Meu perfil')));
+  }
   // Grade ativa e controle de faltas: só para quem entrou.
   if (!document.body.classList.contains('pagina-ativa')) {
     caixa.append(el('a', { class: 'botao-conta botao-ativa', href: 'ativa.html', title: 'Sua grade do semestre e o controle de faltas' },
