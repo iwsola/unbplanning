@@ -235,6 +235,7 @@ Na lista "Minhas grades salvas", **Tornar ativa** (com confirmação) marca a gr
 - **Dashboard e alertas**: faltas registradas, presença média, disciplinas em atenção (metade do limite usada) ou no limite (mais uma falta reprova), e quem já passou do limite.
 - **Calendário de aulas**: todas as datas do semestre, sem os feriados. Toque numa data para marcar ou desmarcar a falta (data futura vira falta planejada). "Aulas de hoje" tem o botão **Faltei**.
 - **Encerrar aulas**: se a disciplina acabar antes, escolha a última aula e as datas seguintes deixam de contar.
+- **Minhas grades**: painel na própria grade ativa com todas as grades salvas, para tornar outra ativa, editar turmas, renomear, duplicar (a cópia nasce sem faltas) ou excluir (pede confirmação; na grade ativa avisa que as faltas vão junto).
 
 As datas vêm de `site/dados/calendario.json` (início e fim das aulas, feriados e marcos de cada período). Para um semestre novo, copie um bloco e ajuste pelo calendário da SAA. `?hoje=2027-04-20` no endereço simula outra data. As faltas ficam no campo `frequencia` da própria grade salva (`{faltas: {codigo: [datas]}, encerradas: {codigo: data}}`) e sincronizam com a conta como o resto da grade, sem tabela nova no Supabase.
 

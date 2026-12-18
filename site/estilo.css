@@ -486,6 +486,33 @@ a.botao-conta { text-decoration: none; padding: 5px 12px; }
   .hoje-lista .info { flex-basis: calc(100% - 24px); }
   .botao-falta { margin-left: 20px; }
 }
+
+/* ---------- Minhas grades (painel da grade ativa) ---------- */
+.minhas-grades { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 0 16px; }
+.minhas-grades[open] { padding-bottom: 14px; }
+.minhas-grades > summary { cursor: pointer; padding: 12px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; }
+.minhas-grades > summary::-webkit-details-marker { display: none; }
+.minhas-grades > summary::before { content: '▸'; color: var(--suave); transition: transform .15s; }
+.minhas-grades[open] > summary::before { transform: rotate(90deg); }
+.minhas-titulo { font-weight: 700; }
+.minhas-grades .contagem { font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--realce); }
+.minhas-dica { margin-left: auto; }
+.minhas-grades .link { display: inline-block; margin-top: 8px; }
+.lista-minhas li { flex-wrap: wrap; align-items: center; }
+.lista-minhas .info { min-width: 200px; }
+.acoes-grade { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ativa-vazia .acoes-grade, .ativa-vazia .lista-minhas .info { flex-basis: 100%; justify-content: flex-start; }
+.renomear { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.campo-renomear { flex: 1; min-width: 160px; font: inherit; font-size: .9rem; padding: 5px 8px; border: 1px solid var(--primaria); border-radius: 6px; background: var(--campo); color: var(--texto); }
+.renomear-acoes { display: flex; gap: 6px; }
+.lista-grades button.botao-ativar { color: var(--ok); font-weight: 600; }
+.aviso-minhas { margin: 6px 0 0; min-height: 1em; color: var(--ok); }
+.aviso-minhas.erro { color: var(--erro); }
+@media (max-width: 640px) {
+  .minhas-dica { display: none; }
+  .lista-minhas .info, .acoes-grade { flex-basis: 100%; }
+  .acoes-grade { justify-content: flex-start; }
+}
 .menu-conta-painel a.item-menu { display: block; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); border-radius: 8px; padding: 8px 10px; text-decoration: none; font-weight: 600; }
 .menu-conta-painel a.item-menu:hover { background: var(--realce); }
 

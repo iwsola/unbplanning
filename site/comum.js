@@ -207,6 +207,39 @@ function alterarFrequencia(id, fn) {
   return gravarGrades(lista);
 }
 
+// ---------- Gerenciar grades salvas (renomear, duplicar, excluir) ----------
+// Toda mudança atualiza atualizadaEm para a sincronização levar para os outros aparelhos.
+function renomearGrade(id, nome) {
+  const limpo = String(nome || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
+  if (!limpo) return false;
+  const lista = listarGrades();
+  const g = lista.find((x) => x.id === id);
+  if (!g || g.nome === limpo) return !!g;
+  g.nome = limpo;
+  g.atualizadaEm = new Date().toISOString();
+  return gravarGrades(lista);
+}
+// A cópia nasce sem faltas e sem ser a ativa: serve para testar outra combinação.
+function duplicarGrade(id) {
+  const lista = listarGrades();
+  const i = lista.findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const { nuvemEm, ativa, frequencia, ...base } = structuredClone(lista[i]);
+  let nome = `${base.nome || 'Grade'} (cópia)`.slice(0, 60);
+  for (let n = 2; lista.some((x) => x.nome === nome); n++) nome = `${base.nome || 'Grade'} (cópia ${n})`.slice(0, 60);
+  const agora = new Date().toISOString();
+  const copia = { ...base, id: novoIdGrade(), nome, criadaEm: agora, atualizadaEm: agora };
+  lista.splice(i + 1, 0, copia);
+  gravarGrades(lista);
+  return copia;
+}
+function excluirGrade(id) {
+  registrarExclusao(id);
+  const salvo = carregarSalvo();
+  if (salvo.aberta === id) gravarSalvo({ ...salvo, aberta: null });
+  return gravarGrades(listarGrades().filter((x) => x.id !== id));
+}
+
 // Abre uma grade salva: vira a grade de trabalho e vai para a tela da grade.
 function abrirGrade(g) {
   gravarSalvo({

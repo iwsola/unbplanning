@@ -106,9 +106,21 @@ const ROTULO = {
 
 // ---------- Tela ----------
 let renderizando = null;
-function render() {
+let ultimoDesenho = null;
+// Assinatura do que aparece na tela: se a sincronização não mudou nada, não
+// redesenha (senão um "Confirmar" ou um nome sendo digitado sumiria no meio).
+const assinaturaTela = () => JSON.stringify([Nuvem.configurado, Nuvem.usuario?.id || null, Nuvem.estado.erro && Nuvem.estado.texto,
+  listarGrades().map(({ nuvemEm, ...g }) => g).sort((a, b) => a.id.localeCompare(b.id))]);
+function render(forcar = true) {
   // Evita duas renderizações ao mesmo tempo (eventos de login e sincronização chegam juntos).
-  renderizando = (renderizando || Promise.resolve()).then(desenhar).catch((e) => {
+  renderizando = (renderizando || Promise.resolve()).then(async () => {
+    await Nuvem.pronto;
+    let a = null;
+    try { a = assinaturaTela(); } catch { /* sem armazenamento: sempre redesenha */ }
+    if (!forcar && a && a === ultimoDesenho) return;
+    ultimoDesenho = a;
+    await desenhar();
+  }).catch((e) => {
     console.warn('[ativa]', e);
     $('ativa').replaceChildren(el('p', { class: 'aviso-grade erro' }, 'Não foi possível carregar a grade ativa agora. Recarregue a página.'));
   });
@@ -143,21 +155,106 @@ function telaLogin(raiz) {
 
 function telaEscolher(raiz) {
   const lista = listarGrades();
-  const cursos = Object.fromEntries(dados.indice.cursos.map((c) => [c.id, c]));
-  const ul = el('ul', { class: 'lista-grades' });
-  for (const g of lista) {
-    const n = Object.keys(g.escolhidas || {}).length;
-    ul.append(el('li', {},
-      el('div', { class: 'info' }, el('b', {}, g.nome),
-        el('small', {}, [cursos[g.curso] ? titulo(cursos[g.curso].nome) : null, g.periodo, plural(n, 'disciplina', 'disciplinas')].filter(Boolean).join(' · '))),
-      botaoConfirmar('Tornar ativa', 'Confirmar', () => { definirGradeAtiva(g.id); render(); }, { class: 'botao-ativar' })));
-  }
   raiz.replaceChildren(el('section', { class: 'ativa-vazia' },
     el('span', { class: 'passo' }, 'Grade ativa'),
     el('h2', {}, 'Qual é a grade deste semestre?'),
     el('p', { class: 'suave' }, 'Escolha uma das suas grades salvas. Ela aparece aqui sozinha, com o calendário de aulas e o contador de faltas.'),
-    lista.length ? ul : el('p', { class: 'vazio' }, 'Você ainda não tem grades salvas. Monte e salve a grade do semestre primeiro.'),
+    lista.length ? listaMinhasGrades(null) : el('p', { class: 'vazio' }, 'Você ainda não tem grades salvas. Monte e salve a grade do semestre primeiro.'),
     el('a', { class: 'botao-principal botao-pequeno', href: 'curso.html' }, lista.length ? 'Montar outra grade' : 'Montar minha grade')));
+}
+
+// ---------- Minhas grades: lista com as ações de cada grade salva ----------
+let painelAberto = false;     // painel "Minhas grades" aberto (sobrevive aos redesenhos)
+let renomeando = null;        // id da grade com o campo de nome aberto
+let rascunhoNome = '';        // o que já foi digitado (um redesenho no meio não apaga)
+let avisoGrades = null;       // última mensagem do painel ({texto, erro})
+let avisoGradesTimer = null;
+
+function avisarGrades(texto, erro = false) {
+  avisoGrades = { texto, erro };
+  clearTimeout(avisoGradesTimer);
+  avisoGradesTimer = setTimeout(() => { avisoGrades = null; const p = document.querySelector('.aviso-minhas'); if (p) p.textContent = ''; }, 5000);
+}
+
+function painelGrades(ativa) {
+  const total = listarGrades().length;
+  const det = el('details', { class: 'minhas-grades', id: 'minhas-grades', open: painelAberto },
+    el('summary', {}, el('span', { class: 'minhas-titulo' }, 'Minhas grades'), el('span', { class: 'contagem' }, String(total)),
+      el('span', { class: 'pequeno suave minhas-dica' }, 'trocar, editar, renomear, duplicar ou excluir')),
+    listaMinhasGrades(ativa),
+    el('a', { class: 'link pequeno', href: 'curso.html' }, '+ Montar uma grade nova'));
+  det.addEventListener('toggle', () => {
+    painelAberto = det.open;
+    $('botao-minhas')?.setAttribute('aria-expanded', det.open ? 'true' : 'false');
+  });
+  return det;
+}
+
+function listaMinhasGrades(ativa) {
+  const lista = listarGrades();
+  const cursos = Object.fromEntries((dados.indice?.cursos || []).map((c) => [c.id, c]));
+  const ul = el('ul', { class: 'lista-grades lista-minhas' });
+  // A ativa primeiro, depois as mais recentes.
+  const ordem = lista.slice().sort((a, b) => (b.id === ativa?.id) - (a.id === ativa?.id) || (b.atualizadaEm || '').localeCompare(a.atualizadaEm || ''));
+  for (const g of ordem) {
+    const n = Object.keys(g.escolhidas || {}).length;
+    const nFaltas = Object.values(g.frequencia?.faltas || {}).reduce((s, l) => s + l.length, 0);
+    const detalhes = [cursos[g.curso] ? titulo(cursos[g.curso].nome) : null, g.periodo, plural(n, 'disciplina', 'disciplinas'),
+      nFaltas ? plural(nFaltas, 'falta registrada', 'faltas registradas') : null,
+      g.atualizadaEm ? `alterada em ${dataCurta(g.atualizadaEm)}` : null].filter(Boolean).join(' · ');
+    const eAtiva = g.id === ativa?.id;
+
+    let info;
+    if (renomeando === g.id) {
+      const campo = el('input', { type: 'text', class: 'campo-renomear', value: rascunhoNome || g.nome, maxlength: 60, 'aria-label': `Novo nome para ${g.nome}`, oninput: () => { rascunhoNome = campo.value; } });
+      const confirmar = () => {
+        const nome = campo.value.trim();
+        if (!nome) { campo.focus(); return; }
+        renomeando = null;
+        renomearGrade(g.id, nome);
+        avisarGrades(`Grade renomeada para “${nome.slice(0, 60)}”.`);
+        render();
+      };
+      const cancelar = () => { renomeando = null; render(); };
+      campo.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); confirmar(); }
+        if (ev.key === 'Escape') { ev.preventDefault(); cancelar(); }
+      });
+      info = el('div', { class: 'info renomear' }, campo,
+        el('div', { class: 'renomear-acoes' },
+          el('button', { type: 'button', class: 'botao-ativar', onclick: confirmar }, 'Salvar nome'),
+          el('button', { type: 'button', onclick: cancelar }, 'Cancelar')));
+      setTimeout(() => { if (campo.isConnected) { campo.focus(); campo.select(); } }, 0);
+    } else {
+      info = el('div', { class: 'info' }, el('b', {}, g.nome || 'Sem nome', eAtiva ? el('span', { class: 'selo-ativa' }, 'Ativa') : null), el('small', {}, detalhes));
+    }
+
+    const excluir = botaoConfirmar('Excluir', eAtiva || nFaltas ? 'Confirmar: apagar grade e faltas' : 'Confirmar exclusão', () => {
+      if (renomeando === g.id) renomeando = null;
+      excluirGrade(g.id);
+      avisarGrades(`“${g.nome}” excluída.`);
+      render();
+    }, { class: 'perigo', title: eAtiva ? 'Apaga esta grade e as faltas registradas nela' : 'Apagar esta grade' });
+
+    const acoes = el('div', { class: 'acoes-grade' },
+      eAtiva ? null : botaoConfirmar('Tornar ativa', 'Confirmar troca', () => {
+        definirGradeAtiva(g.id);
+        avisarGrades(`“${g.nome}” agora é a sua grade ativa.${ativa ? ' As faltas da anterior continuam guardadas nela.' : ''}`);
+        render();
+      }, { class: 'botao-ativar', title: 'Usar esta grade no controle de faltas do semestre' }),
+      el('button', { type: 'button', title: 'Abrir na tela de montagem para trocar turmas', onclick: () => abrirGrade(g) }, 'Editar turmas'),
+      renomeando === g.id ? null : el('button', { type: 'button', onclick: () => { renomeando = g.id; rascunhoNome = ''; render(); } }, 'Renomear'),
+      el('button', { type: 'button', title: 'Criar uma cópia (sem as faltas) para testar outra combinação', onclick: () => {
+        const c = duplicarGrade(g.id);
+        if (c) avisarGrades(`Cópia “${c.nome}” criada.`);
+        render();
+      } }, 'Duplicar'),
+      excluir);
+    ul.append(el('li', { class: eAtiva ? 'atual' : null }, info, acoes));
+  }
+  const frag = el('div', { class: 'minhas-lista' }, ul,
+    el('p', { class: `aviso-minhas pequeno${avisoGrades?.erro ? ' erro' : ''}`, role: 'status' }, avisoGrades?.texto || ''));
+  return frag;
 }
 
 async function telaAtiva(raiz, g) {
@@ -179,7 +276,7 @@ async function telaAtiva(raiz, g) {
     if (cal) lista.push(calcular(c, comps[c], turma, cal, freq, dia));
   }
 
-  const blocos = [cabecalho(g, per, cal, dia)];
+  const blocos = [cabecalho(g, per, cal, dia), painelGrades(g)];
   if (!cal) {
     blocos.push(el('p', { class: 'aviso-grade erro' }, `Ainda não temos o calendário acadêmico de ${per || 'este semestre'}. As datas das aulas aparecem assim que ele for publicado.`));
   } else if (cal.provisorio) {
@@ -206,17 +303,6 @@ async function telaAtiva(raiz, g) {
 }
 
 function cabecalho(g, per, cal, dia) {
-  const outras = listarGrades().filter((x) => x.id !== g.id);
-  let trocar = null;
-  if (outras.length) {
-    // Trocar a grade ativa pede confirmação: as faltas ficam guardadas na grade antiga.
-    const ok = el('button', { type: 'button', class: 'botao-principal botao-pequeno', hidden: true, onclick: () => {
-      if (sel.value) { definirGradeAtiva(sel.value); render(); }
-    } }, 'Confirmar troca');
-    const sel = el('select', { class: 'trocar-ativa', 'aria-label': 'Trocar a grade ativa', onchange: () => { ok.hidden = !sel.value; } },
-      el('option', { value: '' }, 'Trocar grade ativa…'), outras.map((x) => el('option', { value: x.id }, x.nome)));
-    trocar = el('div', { class: 'trocar' }, sel, ok);
-  }
   let progresso = null;
   if (cal) {
     const total = paraData(cal.fim) - paraData(cal.inicio);
@@ -240,7 +326,11 @@ function cabecalho(g, per, cal, dia) {
       progresso),
     el('div', { class: 'ativa-acoes' },
       el('button', { type: 'button', class: 'botao-secundario', onclick: () => abrirGrade(g) }, 'Editar turmas'),
-      trocar));
+      el('button', { type: 'button', id: 'botao-minhas', class: 'botao-secundario', 'aria-controls': 'minhas-grades', 'aria-expanded': painelAberto ? 'true' : 'false', onclick: () => {
+        painelAberto = !painelAberto;
+        const det = $('minhas-grades');
+        if (det) { det.open = painelAberto; if (painelAberto) det.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      } }, `Minhas grades (${listarGrades().length})`)));
 }
 
 function alertas(lista) {
@@ -404,9 +494,10 @@ function gradeSemanal(lista, cores) {
       }))))));
 }
 
-document.addEventListener('conta-mudou', render);
-document.addEventListener('grades-sincronizadas', render);
-document.addEventListener('login-concluido', render);
+const renderSeMudou = () => render(false);
+document.addEventListener('conta-mudou', renderSeMudou);
+document.addEventListener('grades-sincronizadas', renderSeMudou);
+document.addEventListener('login-concluido', renderSeMudou);
 // Outra aba mudou as grades (ex.: marcou falta no celular e sincronizou aqui).
-window.addEventListener('storage', (ev) => { if (ev.key === CHAVE_GRADES) render(); });
+window.addEventListener('storage', (ev) => { if (ev.key === CHAVE_GRADES) renderSeMudou(); });
 render();
