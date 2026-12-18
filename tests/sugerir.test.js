@@ -10,8 +10,8 @@ vm.createContext(ctx);
 const site = (f) => fs.readFileSync(path.join(__dirname, '..', 'site', f), 'utf8');
 vm.runInContext(`${site('comum.js').replace("document.addEventListener('DOMContentLoaded', configurarTema);", '')}
 ${site('sugerir.js')}
-this.api = { gerarSugestoes, aulasDosTurnos };`, ctx);
-const { gerarSugestoes, aulasDosTurnos } = ctx.api;
+this.api = { gerarSugestoes, aulasDosTurnos, reservaParaSugestao };`, ctx);
+const { gerarSugestoes, aulasDosTurnos, reservaParaSugestao } = ctx.api;
 
 const turma = (turma, horario, aulas, vagas = 40) => ({ turma, horario, aulas, vagas, ocupadas: 0 });
 const comp = (codigo, tipo, semestre, turmas, extra = {}) => ({ codigo, nome: codigo, ch: 60, tipo, semestre, turmas, requisitos_ok: false, ...extra });
@@ -52,4 +52,19 @@ test('respeita o máximo e não repete a mesma combinação', () => {
   const chaves = r.sugestoes.map((s) => s.itens.map((x) => x.c.codigo).join());
   assert.strictEqual(new Set(chaves).size, chaves.length);
   assert.ok(r.sugestoes.every((s) => s.itens.length <= 2));
+});
+
+test('prefere turma reservada para o seu curso e evita a reservada para outros', () => {
+  const curso = { id: 10, nome: 'CIÊNCIA DA COMPUTAÇÃO' };
+  const outros = { ...turma('01', '2M12', ['2M1', '2M2'], 30), reservas: [{ curso: 99, nome: 'MATEMÁTICA', vagas: 30 }] };
+  const meu = { ...turma('02', '4M12', ['4M1', '4M2'], 30), reservas: [{ curso: null, nome: 'Ciencia da Computacao', vagas: 10 }] };
+  const livre = turma('03', '2M34', ['2M3', '2M4']);
+  assert.strictEqual(reservaParaSugestao(outros, curso), 'outros');
+  assert.strictEqual(reservaParaSugestao(meu, curso), 'meu');
+  assert.strictEqual(reservaParaSugestao({ ...livre, reservas: [{ curso: 99, nome: 'X', vagas: 5 }] }, curso), 'parcial');
+  assert.strictEqual(reservaParaSugestao(livre, curso), null);
+  const r = rodar([comp('AAA0001', 'obrigatoria', 2, [outros, livre, meu])], { curso, maximo: 1 });
+  assert.strictEqual(r.sugestoes[0].itens[0].turma.turma, '02');
+  const r2 = rodar([comp('AAA0001', 'obrigatoria', 2, [outros, livre])], { curso, maximo: 1 });
+  assert.strictEqual(r2.sugestoes[0].itens[0].turma.turma, '03');
 });

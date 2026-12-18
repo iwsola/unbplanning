@@ -154,7 +154,7 @@ Para mexer no extrator e rodar os testes:
 ```bash
 pip install -r requirements.txt
 python -m pytest
-node --test tests/   # gerador de sugestões (site/sugerir.js)
+node --test tests/sugerir.test.js   # gerador de sugestões (site/sugerir.js)
 ```
 
 ## Atualizando os dados

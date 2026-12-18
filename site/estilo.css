@@ -250,6 +250,10 @@ h2 { font-size: 1.1rem; margin: 0; }
 .item-sugestao .nome { font-weight: 500; }
 .item-sugestao .nome small { display: block; font-weight: 400; font-size: .78rem; color: var(--suave); margin-top: 2px; }
 .item-sugestao .nome small.aviso { color: var(--erro); }
+.item-sugestao .nome small.reserva-sug { font-weight: 600; }
+.item-sugestao .nome small.reserva-sug.meu { color: var(--ok); }
+.item-sugestao .nome small.reserva-sug.parcial { color: var(--alerta); }
+.item-sugestao .nome small.reserva-sug.outros { color: var(--erro); }
 .item-sugestao .meta { font-size: .8rem; color: var(--suave); }
 .sugestao-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
 .sugestao-acoes .botao-secundario { margin-top: 0; }

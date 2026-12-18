@@ -17,6 +17,22 @@ function aulasDosTurnos(turnos) {
 
 const vagasLivres = (t) => (t.vagas == null ? null : Math.max(0, t.vagas - (t.ocupadas || 0)));
 
+// Vagas reservadas por curso (campo opcional t.reservas: [{curso, nome, vagas}], da
+// coleta da área logada do SIGAA). Sem o campo, a turma conta como sem reserva.
+// curso: {id, nome} do curso da pessoa. → 'meu' | 'parcial' | 'outros' | null
+const normalizarCurso = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+function reservaParaSugestao(t, curso) {
+  const rs = (Array.isArray(t.reservas) ? t.reservas : []).filter((r) => r && r.vagas > 0);
+  if (!rs.length) return null;
+  const minha = (r) => (r.curso != null ? r.curso === curso?.id : !!curso?.nome && normalizarCurso(r.nome) === normalizarCurso(curso.nome));
+  if (rs.some(minha)) return 'meu';
+  const reservadas = rs.reduce((n, r) => n + r.vagas, 0);
+  return t.vagas != null && t.vagas > reservadas ? 'parcial' : 'outros';
+}
+// Ajuste no peso da turma: reservada para o seu curso ajuda; só para outros cursos atrapalha.
+const AJUSTE_RESERVA = { meu: 8, parcial: -4, outros: -35 };
+const ajusteTurma = (t, curso) => (vagasLivres(t) === 0 ? -30 : 0) + (AJUSTE_RESERVA[reservaParaSugestao(t, curso)] || 0);
+
 // Peso de cada disciplina na sugestão: obrigatórias atrasadas e do semestre primeiro,
 // depois obrigatórias adiantadas e por fim optativas. Mais créditos pesam um pouco mais.
 function pesoDisciplina(c, semestre) {
@@ -33,7 +49,7 @@ function pesoDisciplina(c, semestre) {
 // → {candidatas: [{c, peso, turmas}], semRequisitos: bool}
 function candidatasSugestao(op) {
   const { componentes, semestre, feitas, comps, escolhidas, permitidas, atrasadas = false, temPerfil = false,
-    obrigatorias = true, optativas = true } = op;
+    obrigatorias = true, optativas = true, curso = null } = op;
   const naGrade = new Set(Object.keys(escolhidas));
   const ocupadas = new Set(Object.values(escolhidas).flatMap((t) => t.aulas || []));
   const coletados = componentes.some((c) => c.requisitos_ok);
@@ -51,8 +67,9 @@ function candidatasSugestao(op) {
     }
     const turmas = c.turmas
       .filter((t) => t.aulas?.length && t.aulas.every((a) => permitidas.has(a) && !ocupadas.has(a)))
-      // Turma com vaga primeiro; sem informação de vaga fica no meio.
-      .sort((a, b) => (vagasLivres(b) ?? 0.5) - (vagasLivres(a) ?? 0.5) || a.turma.localeCompare(b.turma));
+      // Turma reservada para o seu curso e com vaga primeiro; reservada para outros por último.
+      .sort((a, b) => ajusteTurma(b, curso) - ajusteTurma(a, curso)
+        || (vagasLivres(b) ?? 0.5) - (vagasLivres(a) ?? 0.5) || a.turma.localeCompare(b.turma));
     if (turmas.length) candidatas.push({ c, peso: pesoDisciplina(c, semestre), turmas: turmas.slice(0, 4) });
   }
   candidatas.sort((a, b) => b.peso - a.peso || a.c.codigo.localeCompare(b.c.codigo));
@@ -93,10 +110,9 @@ function gerarSugestoes(op) {
     const { c, turmas, peso: p } = candidatas[i];
     for (const t of turmas) {
       if (t.aulas.some((a) => ocupadas.has(a))) continue;
-      const semVaga = vagasLivres(t) === 0 ? 30 : 0;
       t.aulas.forEach((a) => ocupadas.add(a));
       escolha.push({ c, turma: t });
-      busca(i + 1, peso + p - semVaga);
+      busca(i + 1, peso + p + ajusteTurma(t, op.curso));
       escolha.pop();
       t.aulas.forEach((a) => ocupadas.delete(a));
       break; // a primeira turma que cabe basta: as outras disciplinas variam a combinação
@@ -174,7 +190,7 @@ function renderSugerir(lista) {
   const r = sugerir.turnos.size ? gerarSugestoes({
     componentes: estado.dados.componentes, semestre: estado.semestre, feitas: estado.feitas, comps: porCodigo(),
     escolhidas: estado.escolhidas, permitidas: aulasDosTurnos(sugerir.turnos), atrasadas: estado.atrasadas,
-    temPerfil: temPerfil(), obrigatorias: sugerir.obrigatorias, optativas: sugerir.optativas, maximo: sugerir.maximo,
+    temPerfil: temPerfil(), curso: cursoParaSugestao(), obrigatorias: sugerir.obrigatorias, optativas: sugerir.optativas, maximo: sugerir.maximo,
   }) : null;
   const naGrade = Object.keys(estado.escolhidas).length;
 
@@ -232,7 +248,8 @@ function renderSugerir(lista) {
           el('span', { class: 'cod' }, c.codigo),
           el('span', { class: 'nome' }, titulo(c.nome),
             el('small', {}, [c.tipo === 'obrigatoria' ? `Obrigatória · ${c.semestre}º sem` : titulo(c.tipo), `Turma ${turma.turma}`, descreverHorario(turma.horario)].join(' · ')),
-            livres === 0 ? el('small', { class: 'aviso' }, 'Turma sem vagas livres no momento') : null),
+            livres === 0 ? el('small', { class: 'aviso' }, 'Turma sem vagas livres no momento') : null,
+            avisoReservaSugestao(turma)),
           el('span', { class: 'meta' }, c.ch ? `${c.ch}h` : '')));
       })),
       el('div', { class: 'sugestao-acoes' },
@@ -248,6 +265,21 @@ function renderSugerir(lista) {
   lista.append(el('p', { class: 'dica' }, 'Confira as turmas e os pré-requisitos no SIGAA antes de se matricular.'));
 }
 
+function cursoParaSugestao() {
+  const c = estado.indice?.cursos.find((x) => x.id === estado.curso);
+  return c ? { id: c.id, nome: c.nome } : null;
+}
+function avisoReservaSugestao(t) {
+  const r = reservaParaSugestao(t, cursoParaSugestao());
+  if (r === 'meu') return el('small', { class: 'reserva-sug meu' }, 'Vagas reservadas para seu curso! Aproveite!');
+  if (r === 'parcial') return el('small', { class: 'reserva-sug parcial' }, 'Parte das vagas é reservada para outro curso.');
+  if (r === 'outros') {
+    return el('small', { class: 'reserva-sug outros' },
+      'Cuidado: as vagas desta turma são reservadas para outro curso, então você pode não conseguir pegar. Dá para tentar na matrícula extraordinária, mas não é garantido.');
+  }
+  return null;
+}
+
 function usarSugestao(s) {
   for (const { c, turma } of s.itens) estado.escolhidas[c.codigo] = turma;
   sugerir.fixa = null; estado.previaSugestao = null;
@@ -255,4 +287,4 @@ function usarSugestao(s) {
   avisar(`${s.itens.length} matéria${s.itens.length > 1 ? 's adicionadas' : ' adicionada'} à grade.`);
 }
 
-if (typeof module !== 'undefined') module.exports = { gerarSugestoes, candidatasSugestao, aulasDosTurnos, pesoDisciplina };
+if (typeof module !== 'undefined') module.exports = { gerarSugestoes, candidatasSugestao, aulasDosTurnos, pesoDisciplina, reservaParaSugestao };
