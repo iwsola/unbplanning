@@ -286,7 +286,7 @@ async function iniciar() {
   }
   if (perfil.curso && !cursoDe(perfil.curso)) { perfil.curso = null; perfil.curriculo = null; }
   if (inicio) {
-    $('passo').textContent = 'Passo 2 de 3';
+    $('passo').textContent = new URLSearchParams(location.search).get('de') === 'painel' ? 'Primeiros passos' : 'Passo 2 de 3';
     $('perfil-titulo').textContent = 'O que você já fez?';
     $('perfil-intro').textContent = 'Marque as matérias em que você já foi aprovado. Isso fica no seu perfil e serve para conferir os pré-requisitos. Dá para mudar depois em “Meu perfil”.';
   }

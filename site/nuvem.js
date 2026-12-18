@@ -195,7 +195,7 @@ const Nuvem = (() => {
   async function entrar(destino = location.pathname) {
     if (!cliente) return;
     gravarModo('conta');
-    const pagina = /\/(curso|grade|perfil)\.html$/.test(destino) ? destino : '/curso.html';
+    const pagina = /\/(curso|grade|perfil|painel|ativa)\.html$/.test(destino) ? destino : '/painel.html';
     const { error } = await cliente.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -405,6 +405,13 @@ function renderConta() {
   caixa.append(menu);
 }
 document.addEventListener('conta-mudou', renderConta);
+
+// Quem já passou pela tela de login volta ao painel pelo logo, não à capa.
+function logoParaPainel() {
+  if (!Nuvem.usuario && !Nuvem.modo) return;
+  for (const a of document.querySelectorAll('.topo:not(.topo-hero) .marca')) a.href = 'painel.html';
+}
+document.addEventListener('conta-mudou', logoParaPainel);
 document.addEventListener('DOMContentLoaded', renderConta);
 document.addEventListener('click', (ev) => {
   const m = document.querySelector('.menu-conta[open]');
