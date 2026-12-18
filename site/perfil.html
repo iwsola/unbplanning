@@ -44,11 +44,18 @@
         <div id="progresso" class="progresso" aria-live="polite"></div>
       </div>
       <p class="suave pequeno">Marque as que você já foi aprovado (ou aproveitou). Elas ficam salvas no seu perfil, e as equivalentes contam automaticamente.</p>
+      <p id="aviso-construcao" class="aviso-construcao" hidden><img class="icone" src="img/icone-pendente.png" alt="Atenção" width="16" height="16">Equivalências e pré-requisitos em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno! Pode marcar suas matérias normalmente, elas já ficam salvas.</p>
       <div class="busca">
-        <input id="busca-feita" type="search" placeholder="Adicionar outra disciplina (optativa ou de outro currículo): nome ou código" autocomplete="off">
+        <input id="busca-feita" type="search" placeholder="Buscar e marcar qualquer disciplina: nome ou código (vale de outro currículo)" autocomplete="off">
         <ul id="sugestoes-feita" class="sugestoes" hidden></ul>
       </div>
       <div id="semestres" class="semestres"></div>
+      <details id="optativas-feitas" class="semestre-feitas optativas-feitas" hidden>
+        <summary><span>Optativas do currículo</span><span id="contagem-opt" class="contagem"></span></summary>
+        <p id="meta-opt" class="suave pequeno"></p>
+        <input id="filtro-opt-feitas" class="filtro-opt-feitas" type="search" placeholder="Filtrar optativas por nome ou código" autocomplete="off" aria-label="Filtrar optativas">
+        <ul id="lista-opt-feitas" class="lista-feitas"></ul>
+      </details>
       <div id="outras-feitas"></div>
     </section>
 

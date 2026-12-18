@@ -58,7 +58,7 @@ function renderAcoesHero() {
   if (u) {
     caixa.replaceChildren(
       el('a', { class: 'botao-principal botao-grande', href: 'curso.html' }, 'Organizar minha grade'),
-      el('a', { class: 'botao-fantasma botao-grande', href: 'ativa.html' }, '📅 Grade ativa e faltas'),
+      el('a', { class: 'botao-fantasma botao-grande', href: 'ativa.html' }, 'Grade ativa e faltas'),
       el('p', { class: 'hero-conta' }, `Conectado como ${u.email || 'sua conta Google'}. Suas grades ficam no PC e no celular.`));
     return;
   }

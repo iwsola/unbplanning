@@ -269,8 +269,7 @@ function configurarTema() {
   const sistema = matchMedia('(prefers-color-scheme: dark)');
   const rotulo = () => {
     const escuro = document.documentElement.dataset.tema === 'escuro';
-    botao.replaceChildren(el('span', { 'aria-hidden': 'true' }, escuro ? '☀️' : '🌙'),
-      el('span', { class: 'tema-texto' }, escuro ? ' Modo claro' : ' Modo escuro'));
+    botao.replaceChildren(el('span', { class: 'tema-texto' }, escuro ? 'Modo claro' : 'Modo escuro'));
     botao.title = escuro ? 'Modo claro' : 'Modo escuro';
   };
   botao.addEventListener('click', () => {
@@ -322,6 +321,12 @@ function gravarPerfil(p, { silencioso = false } = {}) {
   return true;
 }
 const materiasFeitas = () => new Set(carregarPerfil()?.feitas || []);
+
+// Ícones de situação (PNG em img/): 'ok' concluído, 'pendente' atenção, 'falta' pendência.
+const ROTULO_ICONE = { ok: 'Concluído', pendente: 'Atenção', falta: 'Pendente' };
+function icone(tipo, rotulo = ROTULO_ICONE[tipo]) {
+  return el('img', { class: 'icone', src: `img/icone-${tipo}.png`, alt: rotulo || '', width: 16, height: 16 });
+}
 
 // ---------- Pré-requisitos ----------
 // Expressão do SIGAA: "( ( CIC0004 E MAT0025 ) OU ( CIC0007 ) )".

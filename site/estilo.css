@@ -293,7 +293,6 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
   .logo { height: 36px; padding: 3px 5px; }
   .periodo { display: none; }
   .tema { padding: 8px 10px; }
-  .tema .tema-texto { display: none; }
 
   .escolha { padding: 12px 16px 20px; }
   .escolha-titulo { font-size: 1.5rem; }
@@ -565,3 +564,23 @@ a.botao-link { display: inline; }
 .chips-feitas .x { border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
 .rodape-perfil { margin-top: 18px; }
 .rodape-perfil p { flex: 1 1 260px; order: 0; flex-basis: auto; }
+.optativas-feitas { margin-top: 8px; }
+.filtro-opt-feitas { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); margin-bottom: 8px; }
+.optativas-feitas .lista-feitas { max-height: 420px; overflow: auto; }
+.equivalencias .suave { font-size: .78rem; }
+.equivalentes .eq-feita { color: var(--ok); font-weight: 600; }
+.em-construcao { color: var(--alerta); font-weight: 600; }
+.aviso-construcao { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--chip-alerta-borda); background: var(--chip-alerta); color: var(--texto); border-radius: var(--raio); font-size: .88rem; }
+/* Celular: botões de texto (sem ícones) vão para uma segunda linha do topo. */
+.botao-conta, .tema { white-space: nowrap; }
+@media (max-width: 640px) {
+  .topo { flex-wrap: wrap; }
+  .topo .tema { margin-left: auto; padding: 6px 10px; font-size: .8rem; }
+  .topo .conta:not([hidden]) { order: 3; flex-basis: 100%; margin-left: 0; justify-content: flex-end; }
+  .topo .conta-texto { display: inline; }
+}
+/* Ícones PNG de situação (concluído / atenção / pendente). */
+.icone { width: 1em; height: 1em; vertical-align: -0.15em; margin-right: .3em; flex: none; }
+.chip .icone { width: .95em; height: .95em; }
+.equivalentes .icone { margin: 0 0 0 .2em; }
+.sugestoes .icone { margin-left: .3em; }

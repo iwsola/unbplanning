@@ -45,7 +45,8 @@ def exportar_site(con: sqlite3.Connection, destino: str | pathlib.Path) -> dict[
     ):
         curriculos = [
             {"id": r["id"], "codigo": r["codigo"], "ativo": bool(r["ativo"]), "matriz": r["matriz"],
-             "vigor": r["vigor"], "semestres": r["semestres"] or 0}
+             "vigor": r["vigor"], "semestres": r["semestres"] or 0,
+             "ch_total": r["ch_total_minima"], "ch_optativa": r["ch_optativa_minima"]}
             for r in con.execute(
                 "SELECT r.*, (SELECT max(semestre) FROM curriculo_componente cc WHERE cc.curriculo_id = r.id) "
                 "AS semestres FROM curriculo r WHERE r.curso_id = ? ORDER BY r.ativo DESC, r.vigor DESC",
@@ -104,7 +105,7 @@ def _exportar_curriculo(con: sqlite3.Connection, destino: pathlib.Path, cid: int
     componentes = []
     citados: set[str] = set()
     for r in linhas:
-        citados |= _codigos(r["pre_requisitos"], r["co_requisitos"])
+        citados |= _codigos(r["pre_requisitos"], r["co_requisitos"], r["equivalencias"])
         componentes.append({
             "codigo": r["codigo"], "nome": grafia.corrigir(r["nome"]), "ch": r["carga_horaria"], "tipo": r["tipo"],
             "semestre": r["semestre"],

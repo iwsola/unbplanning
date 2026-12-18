@@ -365,7 +365,7 @@ function renderConta() {
     menuEntrar.addEventListener('toggle', () => { if (menuEntrar.open && !desenhado) { desenhado = true; Nuvem.botaoGoogle(slot, { largura: 270 }); } });
     if (!document.body.classList.contains('pagina-perfil')) {
       caixa.append(el('a', { class: 'botao-conta botao-perfil', href: 'perfil.html', title: 'Curso, currículo e matérias que você já fez' },
-        el('span', { 'aria-hidden': 'true' }, '🎓'), el('span', { class: 'conta-texto' }, 'Meu perfil')));
+        'Meu perfil'));
     }
     caixa.append(menuEntrar);
     if (Nuvem.estado.erro && Nuvem.estado.texto) caixa.append(el('span', { class: 'conta-aviso erro', role: 'status' }, Nuvem.estado.texto));
@@ -395,12 +395,12 @@ function renderConta() {
       apagar));
   if (!document.body.classList.contains('pagina-perfil')) {
     caixa.append(el('a', { class: 'botao-conta botao-perfil', href: 'perfil.html', title: 'Curso, currículo e matérias que você já fez' },
-      el('span', { 'aria-hidden': 'true' }, '🎓'), el('span', { class: 'conta-texto' }, 'Meu perfil')));
+      'Meu perfil'));
   }
   // Grade ativa e controle de faltas: só para quem entrou.
   if (!document.body.classList.contains('pagina-ativa')) {
     caixa.append(el('a', { class: 'botao-conta botao-ativa', href: 'ativa.html', title: 'Sua grade do semestre e o controle de faltas' },
-      el('span', { 'aria-hidden': 'true' }, '📅'), el('span', { class: 'conta-texto' }, 'Grade ativa')));
+      'Grade ativa'));
   }
   caixa.append(menu);
 }
