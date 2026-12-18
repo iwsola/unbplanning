@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início · Grade Horária UnB</title>
+  <link rel="icon" href="img/unb.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="tema.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="pagina-painel">
+  <header class="topo">
+    <a class="marca" href="painel.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><h1>Grade Horária <span>UnB</span></h1></a>
+    <p id="periodo" class="periodo"></p>
+    <div id="conta" class="conta" hidden></div>
+    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+  </header>
+
+  <main class="escolha painel">
+    <h2 id="saudacao" class="escolha-titulo">O que você quer fazer?</h2>
+    <p id="resumo-conta" class="suave"></p>
+
+    <section id="boas-vindas" class="boas-vindas" hidden aria-live="polite"></section>
+
+    <nav class="atalhos" aria-label="Opções">
+      <a class="atalho" href="curso.html" id="atalho-montar">
+        <strong>Montar grade</strong>
+        <span id="atalho-montar-texto">Escolha as turmas do semestre e veja a semana sem choque de horário.</span>
+      </a>
+      <a class="atalho" href="perfil.html#bloco-feitas" id="atalho-materias">
+        <strong>Ver matérias</strong>
+        <span id="atalho-materias-texto">Veja as matérias do seu currículo e marque as que você já fez.</span>
+      </a>
+      <a class="atalho" href="ativa.html" id="atalho-ativa">
+        <strong>Minhas grades</strong>
+        <span id="atalho-ativa-texto">Suas grades salvas, a grade ativa do semestre e o controle de faltas.</span>
+      </a>
+      <a class="atalho" href="perfil.html" id="atalho-perfil">
+        <strong>Meu perfil</strong>
+        <span>Curso, currículo e configurações.</span>
+      </a>
+    </nav>
+
+    <section id="grades-salvas" class="grades-salvas-inicio" hidden>
+      <h3>Minhas grades</h3>
+      <ul id="lista-salvas" class="lista-grades"></ul>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
+    <span>Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.</span>
+    <span><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></span>
+  </footer>
+
+  <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="painel.js"></script>
+</body>
+</html>

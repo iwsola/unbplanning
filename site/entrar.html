@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Grade Horária UnB</title>
+  <meta name="description" content="Entre com Google para ter suas grades no PC e no celular, ou use como convidado.">
+  <link rel="icon" href="img/unb.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="tema.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="pagina-inicio pagina-entrar">
+  <section class="hero">
+    <div class="hero-fotos" id="fotos" aria-hidden="true"></div>
+    <div class="hero-veu" aria-hidden="true"></div>
+
+    <header class="topo topo-hero">
+      <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><span class="marca-nome">Grade Horária</span></a>
+      <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+    </header>
+
+    <div class="hero-conteudo entrar-conteudo">
+      <div class="entrar-cartao">
+        <h1>Como você quer usar?</h1>
+        <p class="suave">Com login, suas grades, matérias feitas e faltas ficam salvas no PC e no celular. Como convidado, tudo fica só neste navegador.</p>
+        <div id="entrar-google" class="entrar-opcao">
+          <div id="slot-google" class="slot-google slot-google-entrar"></div>
+        </div>
+        <div class="entrar-ou" id="entrar-ou"><span>ou</span></div>
+        <button id="convidado" class="botao-convidado" type="button">Usar como convidado</button>
+        <p id="aviso-entrar" class="aviso-grade erro" role="status" hidden></p>
+        <p class="pequeno suave">Ao entrar, você concorda com os <a href="termos.html">termos de uso</a> e a <a href="privacidade.html">política de privacidade</a>. Dá para entrar depois, a qualquer momento, pelo botão no topo.</p>
+      </div>
+    </div>
+
+    <p class="hero-credito" id="credito"></p>
+  </section>
+
+  <script src="comum.js"></script>
+  <script src="config.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="inicio.js"></script>
+  <script src="entrar.js"></script>
+</body>
+</html>

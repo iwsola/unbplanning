@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grade Horária UnB · Monte sua grade do semestre</title>
   <meta name="description" content="Monte sua grade horária da UnB: obrigatórias do seu semestre, pré-requisitos e turmas sem choque de horário.">
-  <meta name="claude:search" content="Site para estudantes de graduação da UnB montarem a grade horária do semestre. A página inicial mostra fotos do campus Darcy Ribeiro e um botão para começar; depois o estudante escolhe curso, currículo e semestre e monta a grade com as turmas ofertadas, vendo pré-requisitos e choques de horário.">
+  <meta name="claude:search" content="Site para estudantes de graduação da UnB montarem a grade horária do semestre. A página inicial mostra fotos do campus Darcy Ribeiro e um botão Começar; depois o estudante entra com Google ou como convidado, chega a um painel com as opções (montar grade, minhas matérias, grades salvas) e monta a grade com as turmas ofertadas, vendo pré-requisitos e choques de horário.">
   <link rel="icon" href="img/unb.png">
   <link rel="stylesheet" href="estilo.css">
   <script src="tema.js"></script>
@@ -18,17 +18,15 @@
 
     <header class="topo topo-hero">
       <a class="marca" href="index.html"><img class="logo" src="img/unb.png" alt="Logo da UnB"><span class="marca-nome">Grade Horária</span></a>
-      <div id="conta" class="conta" hidden></div>
-    <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
+      <button id="tema" class="tema" type="button" aria-label="Alternar modo escuro"></button>
     </header>
 
     <div class="hero-conteudo">
       <p class="hero-selo" id="selo">Universidade de Brasília · Graduação</p>
       <h1 class="hero-titulo">Sua grade do semestre,<br>sem planilha e sem choque de horário.</h1>
       <p class="hero-texto">Escolha seu curso e o semestre que vai cursar. A gente sugere as obrigatórias, mostra os pré-requisitos e as turmas ofertadas, e você monta a grade em poucos cliques.</p>
-      <div class="hero-acoes" id="acoes-hero">
-        <a class="botao-principal botao-grande" href="curso.html">Organizar minha grade</a>
-        <a class="botao-fantasma" href="#como-funciona">Como funciona</a>
+      <div class="hero-acoes">
+        <a class="botao-principal botao-grande" id="comecar" href="entrar.html">Começar</a>
       </div>
     </div>
 
@@ -56,9 +54,6 @@
         </li>
       </ol>
       <p class="numeros" id="numeros"></p>
-      <div class="centro">
-        <a class="botao-principal botao-grande" href="curso.html">Organizar minha grade</a>
-      </div>
     </section>
   </main>
 
