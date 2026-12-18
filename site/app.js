@@ -16,6 +16,7 @@ const estado = {
   previaSugestao: null, // aba Sugerir: [{c, turma}] mostrados na grade como prévia
   feitas: materiasFeitas(), // do perfil: matérias que a pessoa já fez
   mostrarFeitas: false,
+  paineis: new Set(), // "CODIGO:pre" | "CODIGO:eq" abertos nos cartões
 };
 const temPerfil = () => !!carregarPerfil();
 const jaFez = (codigo) => cumpriu(codigo, estado.feitas, porCodigo());
@@ -304,18 +305,34 @@ function cartao(c, removivel = false) {
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos e equivalências:'), ' ',
       el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, icone('pendente'), 'Em construção, desculpe o transtorno'));
   } else {
-    const arvore = analisarExpressao(c.pre);
-    req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',
-      arvore ? renderExpressao(arvore, c, undefined, false, new Set(requisitosDe(c).faltamPre || [])) : el('span', { class: 'nenhum' }, 'nenhum'));
-    const co = analisarExpressao(c.co);
-    if (co) req.append(el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ', renderExpressao(co, c, undefined, false, new Set(requisitosDe(c).faltamCo || []))));
-    const eq = analisarExpressao(c.equiv);
-    if (eq) req.append(el('div', { class: 'equivalencias' }, el('span', { class: 'rotulo' }, 'Equivalentes:'), ' ', renderExpressao(eq, c, undefined, true),
-      el('small', { class: 'suave' }, ' · ter feito uma delas conta como esta')));
+    // Status (pode / não pode fazer) sempre visível; as listas abrem em botões.
+    const arvore = analisarExpressao(c.pre), co = analisarExpressao(c.co), eq = analisarExpressao(c.equiv);
     if (!feita && (arvore || co)) {
       req.append(temPerfil() ? statusRequisitos(c)
         : el('div', { class: 'status-req' }, el('a', { class: 'botao-link', href: 'perfil.html' }, 'Marque as matérias que você já fez'), ' para saber se pode fazer esta.'));
     }
+    const nPre = codigosDaExpressao(arvore).length + codigosDaExpressao(co).length;
+    const nEq = codigosDaExpressao(eq).length;
+    const painel = (chave) => el('div', { class: 'painel-req', id: `painel-${chave}-${c.codigo}` },
+      chave === 'pre'
+        ? [arvore ? el('div', {}, el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',
+            renderExpressao(arvore, c, undefined, false, new Set(requisitosDe(c).faltamPre || [])))
+            : el('div', { class: 'nenhum' }, 'Não tem pré-requisito.'),
+          co ? el('div', {}, el('span', { class: 'rotulo' }, 'Co-requisitos:'), ' ',
+            renderExpressao(co, c, undefined, false, new Set(requisitosDe(c).faltamCo || []))) : null]
+        : [el('div', {}, renderExpressao(eq, c, undefined, true)),
+          el('small', { class: 'suave' }, 'Ter feito uma delas conta como esta matéria.')]);
+    const botao = (chave, texto, n) => {
+      const aberto = estado.paineis.has(`${c.codigo}:${chave}`);
+      return el('button', {
+        type: 'button', class: `botao-req${aberto ? ' aberto' : ''}`, 'aria-expanded': aberto ? 'true' : 'false',
+        'aria-controls': `painel-${chave}-${c.codigo}`, disabled: !n,
+        onclick: () => { const k = `${c.codigo}:${chave}`; estado.paineis.has(k) ? estado.paineis.delete(k) : estado.paineis.add(k); renderTudo(); },
+      }, n ? `${texto} (${n})` : `Sem ${texto.toLowerCase()}`);
+    };
+    req.append(el('div', { class: 'botoes-req' }, botao('pre', 'Pré-requisitos', nPre), botao('eq', 'Equivalentes', nEq)));
+    if (estado.paineis.has(`${c.codigo}:pre`) && nPre) req.append(painel('pre'));
+    if (estado.paineis.has(`${c.codigo}:eq`) && nEq) req.append(painel('eq'));
   }
   req.append(el('div', { class: 'linha-feita' }, el('button', {
     type: 'button', class: 'botao-link', 'aria-pressed': estado.feitas.has(c.codigo) ? 'true' : 'false',
@@ -413,7 +430,7 @@ function statusRequisitos(c) {
   if (r.co === false) {
     caixa.append(el('div', {}, icone('pendente'), `Co-requisito: curse junto neste semestre ${nomes(r.faltamCo)}`));
   }
-  if (r.outrosCaminhos) caixa.append(el('div', { class: 'suave pequeno' }, 'Há outros caminhos possíveis: veja a lista de pré-requisitos acima.'));
+  if (r.outrosCaminhos) caixa.append(el('div', { class: 'suave pequeno' }, 'Há outros caminhos possíveis: veja no botão Pré-requisitos.'));
   return caixa;
 }
 
