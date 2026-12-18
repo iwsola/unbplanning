@@ -242,6 +242,13 @@ function renderLista() {
 
 // Faixa no topo da lista: perfil, matérias feitas ocultas.
 function faixaPerfil(feitasOcultas) {
+  const caixa = el('div', {}, faixaPerfilConteudo(feitasOcultas));
+  if (!(estado.dados?.componentes || []).some((c) => c.requisitos_ok)) {
+    caixa.append(el('p', { class: 'aviso-construcao' }, '🚧 A conferência de pré-requisitos e as equivalências estão em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno!'));
+  }
+  return caixa;
+}
+function faixaPerfilConteudo(feitasOcultas) {
   const p = carregarPerfil();
   if (!p) {
     return el('div', { class: 'faixa-perfil' },
@@ -277,7 +284,8 @@ function cartao(c, removivel = false) {
 
   const req = el('div', { class: 'requisitos' });
   if (!c.requisitos_ok) {
-    req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), el('span', { class: 'pendente' }, ' ainda não coletados do SIGAA'));
+    req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos e equivalências:'), ' ',
+      el('span', { class: 'em-construcao', title: 'Estamos coletando esses dados do SIGAA' }, '🚧 Em construção, desculpe o transtorno'));
   } else {
     const arvore = analisarExpressao(c.pre);
     req.append(el('span', { class: 'rotulo' }, 'Pré-requisitos:'), ' ',

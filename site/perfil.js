@@ -174,6 +174,7 @@ function renderFeitas() {
   }
 
   renderOptativas(feitas, cs);
+  $('aviso-construcao').hidden = dados.componentes.some((c) => c.requisitos_ok);
 
   // Disciplinas marcadas que não estão neste currículo (ex.: de um currículo anterior).
   const doCurriculo = new Set(dados.componentes.map((c) => c.codigo));

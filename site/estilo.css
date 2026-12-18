@@ -543,3 +543,5 @@ a.botao-link { display: inline; }
 .optativas-feitas .lista-feitas { max-height: 420px; overflow: auto; }
 .equivalencias .suave { font-size: .78rem; }
 .equivalentes .eq-feita { color: var(--ok); font-weight: 600; }
+.em-construcao { color: var(--alerta); font-weight: 600; }
+.aviso-construcao { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--chip-alerta-borda); background: var(--chip-alerta); color: var(--texto); border-radius: var(--raio); font-size: .88rem; }
