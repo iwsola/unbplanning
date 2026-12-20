@@ -21,11 +21,12 @@ const Historico = (function () {
   const RE_COD = /^[A-Z]{2,5}\d{3,5}$/;
   const RE_PERIODO = /^\d{4}\.\d$/;
   const RE_MARCA = /^[*#@&%+e§]+$/;
+  const RE_PROFESSOR = /\(\d+\s*h\)|^(?:Dra?|Prof[ªa]?|MSc|Me|Ma)\.?\s/;
   const RE_INICIO_TABELA = /Componentes\s+Curriculares\s+Cursados\s*\/\s*Cursando/i;
   const RE_FIM_TABELA = /^(?:Legenda\b|Componentes\s+Curriculares\s+Obrigat[óo]rios\s+Pendentes|Equival[êe]ncias\s*:|Observa[çc][õo]es\s*:|Carga\s+Hor[áa]ria\b)/i;
   const LISTA_SIT = [...SITUACOES].sort((a, b) => b.length - a.length).join('|');
   // Texto colado sem quebras de linha: acha cada "CÓDIGO ... CH turma freq [menção] SITUAÇÃO" no texto corrido.
-  const RE_CORRIDO = new RegExp('(?:(\\d{4}\\.\\d)\\s+|-+\\s+)?(?:[*#@&%+e§]+\\s+)?\\b([A-Z]{2,5}\\d{3,5})\\b'
+  const RE_CORRIDO = new RegExp('(?:(\\d{4}\\.\\d)\\s+|-+\\s+)?(?:([*#@&%+e§]+)\\s+)?\\b([A-Z]{2,5}\\d{3,5})\\b'
     + '((?:(?!\\b[A-Z]{2,5}\\d{3,5}\\b).)*?)\\s(\\d+)\\s+(\\S+)\\s+(-+|\\d+(?:[.,]\\d+)?%?)\\s+(?:(SS|MS|MM|MI|II|SR|-+)\\s+)?'
     + `(${LISTA_SIT})(?![\\wÀ-ÿ])`, 'g');
 
@@ -42,6 +43,7 @@ const Historico = (function () {
   function ler(texto) {
     const r = lerTabela(texto);
     r.registros.push(...lerEquivalencias(texto));
+    r.cargaHoraria = lerCargaHoraria(texto);
     return r;
   }
 
@@ -73,6 +75,7 @@ const Historico = (function () {
     const registros = [];
     let dentro = !achouTabela; // sem o título da tabela, lê tudo
     let buffer = [];
+    let soltas = []; // linhas sem código desde a última linha da tabela (possível nome)
     for (const bruta of linhas) {
       let linha = bruta.replace(/\s+/g, ' ').trim();
       if (!linha) continue;
@@ -87,13 +90,17 @@ const Historico = (function () {
         break;
       }
       const tokens = linha.split(' ');
-      if (comecaLinha(tokens)) buffer = []; // nova linha da tabela: o que sobrou antes era nome quebrado ou professor
+      const inicio = comecaLinha(tokens);
+      if (inicio) buffer = []; // nova linha da tabela: o que sobrou antes era nome quebrado ou professor
+      else if (!RE_PROFESSOR.test(linha)) soltas.push(linha);
       buffer.push(...tokens);
       const ultima = tokens[tokens.length - 1];
-      if (!SITUACOES.has(ultima)) continue;
+      if (!SITUACOES.has(ultima)) { if (inicio) soltas = []; continue; }
       const r = fechar(buffer);
+      // Em alguns PDFs o nome fica numa linha própria, logo acima da linha com o código.
+      if (r && !r.nome && soltas.length) r.nome = soltas.join(' ');
       if (r) registros.push(r);
-      buffer = [];
+      buffer = []; soltas = [];
     }
     // Conferência: lido como texto corrido, achou mais linhas? (PDF com colunas fora de ordem)
     const corrido = lerCorrido(limpo);
@@ -114,8 +121,8 @@ const Historico = (function () {
     if (fim >= 0) t = t.slice(0, fim);
     const registros = [];
     for (const m of t.matchAll(RE_CORRIDO)) {
-      const nome = m[3].replace(/\b(?:Dra?|Prof[ªa]?|MSc|Me|Ma)\..*$/, '').trim();
-      registros.push({ codigo: m[2], nome, periodo: m[1] || null, mencao: MENCOES.has(m[7]) ? m[7] : null, situacao: m[8] });
+      const nome = m[4].replace(/\b(?:Dra?|Prof[ªa]?|MSc|Me|Ma)\..*$/, '').trim();
+      registros.push({ codigo: m[3], nome, periodo: m[1] || null, mencao: MENCOES.has(m[8]) ? m[8] : null, situacao: m[9], marca: m[2] || '', ch: Number(m[5]) });
     }
     return { achouTabela: ini >= 0, registros };
   }
@@ -127,13 +134,49 @@ const Historico = (function () {
     const periodo = tokens.slice(0, iCod).find((t) => RE_PERIODO.test(t)) || null;
     const antes = tokens[tokens.length - 2];
     const mencao = MENCOES.has(antes) ? antes : null;
-    // Nome: palavras depois do código até a carga horária (primeiro número sozinho).
-    const nome = [];
-    for (const t of tokens.slice(iCod + 1, -1)) {
-      if (/^\d+$/.test(t)) break;
-      nome.push(t);
+    // Fim da linha: CH, turma, frequência, [menção], situação. O nome fica entre o código e a CH
+    // (e pode ter números, como "CÁLCULO 1").
+    let iCh = -1;
+    for (const k of [tokens.length - 5, tokens.length - 4]) {
+      if (k > iCod && /^\d+$/.test(tokens[k])) { iCh = k; break; }
     }
-    return { codigo: tokens[iCod], nome: nome.join(' ').replace(/\b(?:Dra?|Prof[ªa]?|MSc|Me|Ma)\..*$/, '').trim(), periodo, mencao, situacao };
+    if (iCh < 0) iCh = tokens.findIndex((t, k) => k > iCod && /^\d+$/.test(t));
+    const ch = iCh > 0 ? Number(tokens[iCh]) : null;
+    const nome = tokens.slice(iCod + 1, iCh > 0 ? iCh : -1);
+    const marca = tokens.slice(0, iCod).filter((t) => RE_MARCA.test(t)).join('');
+    return { codigo: tokens[iCod], nome: nome.join(' ').replace(/\b(?:Dra?|Prof[ªa]?|MSc|Me|Ma)\..*$/, '').trim(), periodo, mencao, situacao, marca, ch };
+  }
+
+  // Monitoria e tutoria não são disciplinas, mas entram no histórico com carga horária.
+  function tipoAtividade(nome) {
+    const n = String(nome || '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+    if (/\bMONITORIA\b/.test(n)) return 'monitoria';
+    if (/\bTUTORIA\b/.test(n)) return 'tutoria';
+    return null;
+  }
+  // Legenda do histórico: * optativo, e equivalente a obrigatória, & equivalente a optativo,
+  // # eletivo, @ atividade obrigatória, § atividade optativa, % equivalente a complementar.
+  // No histórico, eletivos e optativos somam na carga horária optativa.
+  function grupoDaMarca(marca, via) {
+    const m = marca || '';
+    if (via) return 'obrigatoria';
+    if (m.includes('%')) return 'complementar';
+    if (/[*#&§]/.test(m)) return 'optativa';
+    return 'obrigatoria'; // sem marca, "e" ou "@"
+  }
+
+  // Quadro "Carga Horária Integralizada/Pendente" (obrigatórias, optativos, complementares, total).
+  function lerCargaHoraria(texto) {
+    const t = String(texto || '').replace(/\s+/g, ' ');
+    const ini = t.search(/Carga\s+Hor[áa]ria\s+Integralizada\s*\/\s*Pendente/i);
+    if (ini < 0) return null;
+    const trecho = t.slice(ini, ini + 600);
+    const linha = (rotulo) => {
+      const m = trecho.match(new RegExp(`${rotulo}\\s+(\\d+)\\s*h\\s+(\\d+)\\s*h\\s+(\\d+)\\s*h\\s+(\\d+)\\s*h`, 'i'));
+      return m ? { obrigatoria: +m[1], optativa: +m[2], complementar: +m[3], total: +m[4] } : null;
+    };
+    const exigido = linha('Exigido'), integralizado = linha('Integralizado');
+    return exigido && integralizado ? { exigido, integralizado, pendente: linha('Pendente') } : null;
   }
 
   // Junta as várias vezes que a mesma disciplina aparece (reprovou e depois passou, por exemplo).
@@ -145,10 +188,18 @@ const Historico = (function () {
       atual.situacoes.push(r.situacao);
       if (r.nome && !atual.nome) atual.nome = r.nome;
       if (r.via) atual.via = r.via;
-      if (APROVADAS.has(r.situacao)) { atual.periodo = r.periodo || atual.periodo; atual.mencao = r.mencao || atual.mencao; }
+      if (r.ch != null && atual.ch == null) atual.ch = r.ch;
+      if (r.marca && !atual.marca) atual.marca = r.marca;
+      if (APROVADAS.has(r.situacao)) {
+        atual.periodo = r.periodo || atual.periodo; atual.mencao = r.mencao || atual.mencao;
+        if (r.marca) atual.marca = r.marca;
+        if (r.ch != null) atual.ch = r.ch;
+      }
       porCodigo.set(r.codigo, atual);
     }
     for (const d of porCodigo.values()) {
+      d.atividade = tipoAtividade(d.nome);
+      d.grupo = grupoDaMarca(d.marca, d.via);
       d.estado = d.situacoes.some((s) => APROVADAS.has(s)) ? 'aprovada'
         : d.situacoes.some((s) => CURSANDO.has(s)) ? 'cursando' : 'reprovada';
     }
@@ -265,7 +316,7 @@ const Historico = (function () {
     return { alertas, totalRep, totalTranc };
   }
 
-  return { ler, resumir, riscos, textoDoPdf, APROVADAS, CURSANDO, REPROVADAS };
+  return { ler, resumir, riscos, tipoAtividade, textoDoPdf, APROVADAS, CURSANDO, REPROVADAS };
 })();
 
 if (typeof module !== 'undefined') module.exports = Historico;

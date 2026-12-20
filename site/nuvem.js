@@ -218,7 +218,7 @@ const Nuvem = (() => {
     if (carregarPerfil()?.nuvemEm) gravarPerfil(null, { silencioso: true });
     try { localStorage.removeItem(CHAVE_EXCLUIDAS); } catch { /* */ }
     // Reprovações e trancamentos importados do histórico (só neste aparelho): saem junto.
-    try { localStorage.removeItem('grade-unb-historico'); } catch { /* */ }
+    try { localStorage.removeItem('grade-unb-historico'); localStorage.removeItem('grade-unb-historico-info'); } catch { /* */ }
     gravarModo('convidado');
     usuario = null;
     estadoSync = { texto: '', erro: false };

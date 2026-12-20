@@ -38,7 +38,8 @@
           'O jeito mais rápido de marcar o que você já fez: no SIGAA, abra o menu <b>Ensino</b> e clique em <b>Emitir Histórico</b> para baixar o PDF. '
           + 'Em <b>Meu perfil</b>, clique em <b>Importar do histórico</b> e envie o PDF (ou cole o texto dele). Confira a lista e clique em <b>Marcar</b>. '
           + 'O site nunca pede a sua senha do SIGAA, e o histórico é lido no seu navegador, sem ser enviado para nenhum servidor. '
-          + 'Se o histórico for de outro currículo, o site oferece trocar.'],
+          + 'Se o histórico for de outro currículo, o site oferece trocar. As equivalências próprias do seu currículo, que o histórico lista no fim, '
+          + 'também entram, com um aviso. Monitorias e tutorias aparecem separadas, porque não são disciplinas, mas a carga horária delas conta como optativa, como no SIGAA.'],
         ['Alerta de risco de desligamento',
           'Ao importar o histórico, o perfil mostra <b>Risco de desligamento, pelo seu histórico</b>: matérias com 2 ou mais reprovações, '
           + 'quantas aprovações faltam para a regra das 4 aprovações em dois semestres seguidos e os trancamentos parciais já usados. '
