@@ -1,16 +1,17 @@
 <div align="center">
 
-<img src="site/img/unb.png" alt="UnB" height="72">
+<img src="site/img/logo.svg" alt="UnBPlanning" height="72">
 
-# UnB Planning
+# UnBPlanning
 
 ### Grade Horária UnB
 
 **Monte a grade do semestre na UnB sem planilha e sem choque de horário.**
 
 Escolha o curso e o currículo, veja as obrigatórias sugeridas para o seu semestre,<br>
-compare as turmas ofertadas e salve quantos planos quiser.<br>
-Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
+compare as turmas ofertadas, confira pré-requisitos e salve quantos planos quiser.<br>
+Importe as matérias feitas pelo histórico do SIGAA, reserve o horário do estágio<br>
+e controle as faltas do semestre. Entre com o Google ou use como convidado.
 
 **[unbplanning.vercel.app](https://unbplanning.vercel.app)**
 
@@ -37,25 +38,58 @@ Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
 - [Deploy](#deploy)
 - [Link de compartilhamento, login e segurança](#link-de-compartilhamento-login-e-segurança)
 - [Fluxo de desenvolvimento](#fluxo-de-desenvolvimento)
+- [Grade ativa e controle de faltas](#grade-ativa-e-controle-de-faltas-só-com-login)
+- [Importação do histórico do SIGAA](#importação-do-histórico-do-sigaa)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Banco de dados](#banco-de-dados)
 - [Status e próximos passos](#status-e-próximos-passos)
 
 ## O que o site faz
 
+### Entrada
+
 | | |
 | --- | --- |
-| **1. Escolha do curso** | Busca entre os 156 cursos de graduação, com todos os currículos (ativos e antigos) e o semestre que você vai cursar. |
-| **2. Sugestão de obrigatórias** | Mostra as obrigatórias do semestre escolhido. Opcionalmente, também as de semestres anteriores. Dá para buscar e adicionar qualquer outra disciplina do currículo. |
-| **3. Turmas e horários** | Cada disciplina lista as turmas da oferta, com horário, docente, local e vagas livres. Passe o mouse para ver a turma na grade antes de escolher. |
-| **4. Choques de horário** | A grade semanal é montada ao lado, e os conflitos aparecem em vermelho tanto na grade quanto na turma. |
-| **Perfil e matérias feitas** | Na primeira vez você marca as matérias que já fez (por semestre, com atalhos). Fica no seu perfil (na conta, com login) e pode ser editado em **Meu perfil**, onde também se troca de currículo. A grade esconde o que você já fez e avisa quando falta pré-requisito. |
-| **Sugerir matérias** | Na aba **Sugerir**, marque os turnos em que quer ter aula em cada dia e o site monta combinações de turmas (obrigatórias e optativas) que cabem nesses horários, sem choque com a grade e sem repetir o que você já fez. Passe o mouse para ver a prévia na grade e adicione tudo com um clique. Enquanto os pré-requisitos não são coletados, segue o fluxo do currículo. |
-| **5. Grades salvas** | Salve com nome ("Plano A"), reabra, duplique para testar outra combinação, edite e exclua. |
-| **6. Exportar PNG** | Gera uma imagem da grade com legenda (horário, local e docente), pronta para mandar no grupo. |
-| **7. Copiar link** | Gera um link com a grade dentro. Quem abre vê a mesma grade e pode salvar uma cópia. |
-| **8. Login opcional** | Entre com o Google para sincronizar as grades entre aparelhos, ou use como convidado (tudo fica só no navegador). |
-| **9. Modo escuro** | Segue o sistema ou a sua escolha. |
+| **Começar e login** | A capa tem só o botão **Começar**. Na primeira vez, a tela de entrada oferece **Entrar com Google** ou **Usar como convidado**. Depois disso, o site vai direto ao painel. |
+| **Painel inicial** | Atalhos para Montar grade, Ver matérias, Minhas grades e Meu perfil, mais a lista de grades salvas. Quem é novo vê "Primeira vez por aqui?" com o caminho para marcar as matérias já feitas, e calouro pode avisar que ainda não fez nenhuma. |
+| **Ajuda** | Botão **Ajuda** no topo de todas as páginas (no celular, só "?"). Abre um painel com o passo a passo, um passo por vez, começando pela parte da página em que você está. Arrastando a alça para o meio da tela (ou em "Ver guia completo"), vira o guia completo com sumário. `?ajuda=1` ou `?ajuda=completo` na URL abre direto. |
+
+### Perfil e matérias feitas
+
+| | |
+| --- | --- |
+| **Matérias feitas** | Em **Meu perfil** você marca as matérias que já fez (por semestre, com atalhos) e troca de currículo. Com login, fica na conta. A grade esconde o que você já fez. |
+| **Importar do histórico do SIGAA** | Envie o PDF do histórico (SIGAA, Ensino > Emitir Histórico) ou cole o texto dele. O site nunca pede a senha do SIGAA e lê o arquivo no próprio navegador. Uma revisão mostra o que entra antes de salvar. Detalhes em [Importação do histórico do SIGAA](#importação-do-histórico-do-sigaa). |
+| **Alerta de risco de desligamento** | Com o histórico importado, o perfil avisa sobre as regras de desligamento da UnB: obrigatória reprovada duas ou mais vezes, a regra das 4 aprovações em dois semestres seguidos e trancamento já usado. É só um alerta, não uma decisão oficial. |
+| **Optativas** | A seção "Optativas do currículo" lista todas as optativas com filtro e mostra as horas cumpridas contra o mínimo do currículo. As já feitas vão para a subseção recolhida **Optativas já feitas**. |
+| **Equivalências** | Cada disciplina mostra suas equivalentes, e a cumprida por equivalência aparece marcada, inclusive as equivalências específicas do currículo que vêm no histórico (ex.: "cumprida por equivalência com IFD0179"). |
+| **Monitorias e tutorias** | Ficam numa seção própria, separada de "Fora deste currículo", com a carga horária que conta nas optativas, como no SIGAA. |
+
+### Montar a grade
+
+| | |
+| --- | --- |
+| **Escolha do curso** | Busca entre os 156 cursos de graduação, com todos os currículos (ativos e antigos) e o semestre que você vai cursar. |
+| **Sugestão de obrigatórias** | Mostra as obrigatórias do semestre escolhido e, se quiser, as de semestres anteriores. Dá para buscar e adicionar qualquer outra disciplina do currículo. |
+| **Turmas e horários** | Cada disciplina lista as turmas da oferta, com horário, docente, local e vagas livres. Passe o mouse para ver a turma na grade antes de escolher. |
+| **Pré-requisitos** | Cada disciplina diz se você já tem os pré-requisitos ou quais faltam. Os botões **Pré-requisitos (N)** e **Equivalentes (N)** abrem as listas completas. Os dados cobrem 6.258 disciplinas. |
+| **Vagas reservadas** | A turma avisa quando as vagas são reservadas para o seu curso, só para outros cursos (em vermelho) ou em parte para outros cursos (em laranja). |
+| **Choque de horário** | Ao escolher uma turma que choca com a grade, o site lista as matérias em choque e pergunta se quer substituir. Não dá para sobrepor duas aulas no mesmo horário. |
+| **Escala de horários** | A coluna de horários mostra início e fim de cada aula (08:00–08:55, 08:55–09:50...), na grade, na grade ativa e na imagem exportada. |
+| **Estágio ou trabalho** | O botão **+ Horário de estágio ou trabalho** reserva horários fixos numa mini-grade (clique ou arraste), para escala flexível, com "Preencher rápido" para vários dias de uma vez. Clicar num horário vazio da grade também oferece **Marcar como estágio**, e clicar num bloco de estágio permite desmarcar só aquela aula. Turmas que caem nesse horário ficam bloqueadas, e o Sugerir e o filtro de optativas respeitam o bloqueio. |
+| **Optativas por horário** | Filtro por dia e faixa de cerca de 2 horas, ou por código de horário do SIGAA (ex.: `2M12 35T23`). Digitar um código na busca geral também lista as disciplinas com turma nesse horário. |
+| **Sugerir matérias** | Na aba **Sugerir**, marque os turnos em que quer ter aula em cada dia e o site monta combinações de turmas (obrigatórias e optativas) que cabem nesses horários, sem choque e sem repetir o que você já fez. Passe o mouse para ver a prévia e adicione tudo com um clique. |
+
+### Guardar e compartilhar
+
+| | |
+| --- | --- |
+| **Grades salvas** | Salve com nome ("Plano A"), reabra, duplique para testar outra combinação, edite e exclua. |
+| **Exportar PNG ou PDF** | Gera uma imagem ou PDF da grade com legenda (horário, local e docente), pronta para mandar no grupo. |
+| **Copiar link** | Gera um link com a grade dentro. Quem abre vê a mesma grade e pode salvar uma cópia. |
+| **Grade ativa e faltas** | Com login, marque a grade do semestre como ativa e controle as faltas de cada disciplina. Ver [Grade ativa e controle de faltas](#grade-ativa-e-controle-de-faltas-só-com-login). |
+| **Login opcional** | Entre com o Google para sincronizar grades e perfil entre aparelhos, ou use como convidado (tudo fica só no navegador). |
+| **Modo escuro** | Segue o sistema ou a sua escolha. |
 
 <table>
   <tr>
@@ -75,12 +109,14 @@ Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
 | **Front-end** | HTML, CSS e JavaScript puros, sem framework e sem build | O site é só leitura de JSON e manipulação de DOM. Sem dependências, ele carrega rápido e roda em qualquer hospedagem estática. |
 | **Estilo** | CSS com variáveis (`:root` e `[data-tema="escuro"]`) | Um único arquivo para os temas claro e escuro. |
 | **Exportar PNG** | Canvas 2D nativo | Desenha a grade direto no canvas, sem `html2canvas` nem outra biblioteca. |
-| **Persistência** | `localStorage` + Supabase (Postgres) | Como convidado, as grades ficam só no navegador. Com login, sincronizam numa tabela protegida por RLS. |
+| **Persistência** | `localStorage` + Supabase (Postgres) | Como convidado, as grades ficam só no navegador. Com login, grades e perfil sincronizam em tabelas protegidas por RLS. |
+| **Leitura do histórico** | pdf.js servido do próprio site (`site/vendor/pdfjs`) | O PDF do histórico é lido no navegador, sem enviar nada para servidor. A biblioteca só carrega quando a pessoa envia um PDF. |
+| **Analytics** | Vercel Web Analytics | Conta visitas sem cookies. |
 | **Login** | Botão oficial do Google (Google Identity Services) + Supabase Auth | O Google entrega um ID token assinado (com nonce) e o Supabase cria a sessão. A janela do Google mostra o endereço do site. |
 | **Coleta** | JavaScript rodando no navegador, em `coletor/coletor.js` | O firewall da UnB bloqueia acesso automatizado de servidores ao SIGAA. Por isso a coleta usa as mesmas páginas públicas que uma pessoa usaria. |
 | **Extração e ETL** | Python 3.10+, BeautifulSoup e `sqlite3` | Importa o JSON coletado, normaliza os horários do SIGAA, corrige acentos e gera os JSON do site. |
 | **Banco** | SQLite em `dados/grade.db` | É um arquivo só, versionado no repositório e fácil de consultar. |
-| **Testes** | pytest | Cobre a importação, a exportação, os horários e a grafia. Os fluxos do site são conferidos no navegador antes de cada PR. |
+| **Testes** | pytest e `node --test` | O pytest cobre a importação, a exportação, os horários e a grafia; o `node --test` cobre o gerador de sugestões. Os fluxos do site são conferidos no navegador (Playwright) antes de cada PR. |
 | **Hospedagem** | Vercel, como site estático | Cada push no `main` publica, e cada PR ganha uma prévia. |
 
 ## Arquitetura
@@ -182,7 +218,7 @@ Os ids dos cursos estão na tabela `curso`. Para incluir cursos novos, salve a l
 
 ## Deploy
 
-O `vercel.json` publica a pasta `site/` sem build, com cache para `dados/` (1 hora) e `img/` (7 dias).
+O `vercel.json` publica a pasta `site/` sem build. Os JSON de `dados/` são revalidados a cada visita (assim uma coleta nova aparece logo), e `img/` tem cache de 7 dias.
 
 1. Em [vercel.com](https://vercel.com), entre com o GitHub e clique em **Add New → Project**.
 2. Importe `unbplanning`. Deixe o *Framework Preset* em **Other** e clique em **Deploy**.
@@ -208,8 +244,9 @@ Padrões de segurança adotados:
 - Tabela `public.grades` com **RLS ligada e forçada**: cada usuário só lê/escreve as próprias linhas (`(select auth.uid()) = user_id`); o papel `anon` não tem acesso. Limites no banco: formato do id, tamanho do nome e do JSON, 100 grades por usuário. Ver `supabase/migrations/`.
 - `apagar_minha_conta()` (security definer, `search_path` vazio, sem parâmetros) permite ao usuário apagar conta e dados (LGPD).
 - Ao **sair**, as grades da conta são removidas deste navegador.
-- Biblioteca `supabase-js` 2.120.1 **servida do próprio site** (`site/vendor/`, integridade conferida com o pacote do npm), sem CDN de terceiros.
-- Cabeçalhos no `vercel.json`: **CSP** estrita, com `script-src` só o próprio site e o script do Google, sem `unsafe-inline` em scripts, `frame-ancestors 'none'` e `connect-src` só para o projeto Supabase e o Google. Também HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e `X-Frame-Options`. Nenhum script inline nas páginas.
+- Bibliotecas `supabase-js` 2.120.1 e pdf.js **servidas do próprio site** (`site/vendor/`, integridade conferida com o pacote do npm), sem CDN de terceiros.
+- **Histórico do SIGAA**: o site nunca pede a senha do SIGAA. O PDF é lido no navegador. Só as matérias aprovadas vão para o perfil; reprovações e trancamentos (usados no alerta de desligamento) ficam só no navegador e saem ao sair da conta.
+- Cabeçalhos no `vercel.json`: **CSP** estrita, com `script-src` só o próprio site e o script do Google, sem `unsafe-inline` em scripts, `frame-ancestors 'none'` e `connect-src` só para o projeto Supabase e o Google. `worker-src 'self'` só para o worker do pdf.js. Também HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e `X-Frame-Options`. Nenhum script inline nas páginas.
 - Os dois `<style>` que o script do Google injeta são liberados **por hash** (um para Chromium, outro para Firefox). Se o Google mudar o CSS dele, o botão perde o estilo e o console mostra o hash novo, que deve ser trocado no `vercel.json`.
 - Páginas de [privacidade](site/privacidade.html) e [termos](site/termos.html), exigidas pelo Google e pela LGPD.
 
@@ -228,8 +265,9 @@ Padrões de segurança adotados:
 ## Fluxo de desenvolvimento
 
 - Toda alteração vai numa **branch própria** (`claude/<assunto>` ou `<seu-nome>/<assunto>`) com um **PR** para o `main`.
+- Toda feature nova atualiza este README no mesmo PR, quando muda algo que ele descreve.
 - O PR descreve o que muda e como foi testado. A prévia da Vercel serve para conferir antes do merge.
-- Antes do merge: `python -m pytest` e um teste do fluxo início → curso → grade no navegador.
+- Antes do merge: `python -m pytest`, `node --test tests/` e um teste do fluxo início → curso → grade no navegador.
 - Os dados (`dados/grade.db` e `site/dados/`) entram no mesmo PR da coleta que os gerou.
 
 ## Grade ativa e controle de faltas (só com login)
@@ -244,25 +282,43 @@ Na lista "Minhas grades salvas", **Tornar ativa** (com confirmação) marca a gr
 
 As datas vêm de `site/dados/calendario.json` (início e fim das aulas, feriados e marcos de cada período). Para um semestre novo, copie um bloco e ajuste pelo calendário da SAA. `?hoje=2027-04-20` no endereço simula outra data. As faltas ficam no campo `frequencia` da própria grade salva (`{faltas: {codigo: [datas]}, encerradas: {codigo: data}}`) e sincronizam com a conta como o resto da grade, sem tabela nova no Supabase.
 
+## Importação do histórico do SIGAA
+
+Em **Meu perfil**, o quadro "Tem o histórico do SIGAA?" tem o botão **Importar do histórico** (`perfil.html?historico=1` abre direto). O leitor fica em `site/historico.js`.
+
+- **Sem senha e sem servidor.** A pessoa envia o PDF do histórico ou cola o texto. O pdf.js extrai o texto no navegador.
+- **Revisão antes de salvar.** Aprovadas ou aproveitadas (APR, CUMP, DISP) vêm marcadas; cursando (MATR) vêm desmarcadas; reprovações, trancamentos, cancelamentos e matérias já marcadas ficam em listas recolhidas e não entram.
+- **Equivalências do currículo.** As linhas da seção "Equivalências" do histórico ("Cumpriu ENE0177 através de IFD0179") marcam a disciplina cumprida, que não aparece na tabela de componentes. A revisão avisa quais entraram assim.
+- **Monitorias e tutorias.** Aparecem como atividades, não disciplinas, com as horas que contam nas optativas.
+- **Carga horária como no SIGAA.** O leitor usa a CH e a marca de cada linha (`*` optativa, `#` eletiva, `&` e `§` contam como optativa, `e` e `@` como obrigatória). O perfil mostra o quadro de carga horária integralizada do último histórico.
+- **Troca de currículo.** Se o histórico for de outro currículo do mesmo curso, a revisão oferece trocar (vem marcado); se for de outro curso, oferece desmarcado.
+- **Alerta de desligamento.** Usa as regras do Manual do Calouro da UnB: obrigatória com 2 reprovações sem aprovação ou 3 ou mais, a regra das 4 aprovações em dois semestres regulares seguidos (ignorando 2022.1 e 2022.2, por resolução do CEPE) e trancamento parcial já usado. Lista recolhida com todas as regras.
+- **Privacidade.** Reprovações, trancamentos e os detalhes do histórico ficam só no navegador (`grade-unb-historico` e `grade-unb-historico-info`), nunca na conta. Há opção para não guardar, botão "Apagar daqui", e tudo sai ao sair da conta.
+
 ## Estrutura do repositório
 
 ```
 unbplanning/
 ├── site/                  # o site publicado (estático)
-│   ├── index.html         # página inicial
-│   ├── curso.html/.js     # passo 1: curso, currículo e semestre
-│   ├── grade.html, app.js # passo 2: disciplinas, turmas, grade, salvar e PNG
+│   ├── index.html         # capa com o botão Começar
+│   ├── entrar.html/.js    # login com Google ou convidado
+│   ├── painel.html/.js    # painel inicial com atalhos e grades salvas
+│   ├── perfil.html/.js    # matérias feitas, optativas, equivalências e alertas
+│   ├── historico.js       # leitor do histórico do SIGAA (PDF ou texto)
+│   ├── ajuda.js           # botão Ajuda: passo a passo e guia completo
+│   ├── curso.html/.js     # curso, currículo e semestre
+│   ├── grade.html, app.js # disciplinas, turmas, choques, estágio, salvar, PNG e PDF
 │   ├── sugerir.js         # aba Sugerir: matérias para os turnos escolhidos
 │   ├── ativa.html/.js     # grade ativa e controle de faltas (só com login)
 │   ├── comum.js           # utilitários, tema, grades salvas, link de compartilhamento
 │   ├── nuvem.js           # login com Google e sincronização (Supabase)
 │   ├── config.js          # URL e chaves públicas do Supabase e do Google
 │   ├── tema.js            # aplica o tema antes de desenhar (sem script inline)
-│   ├── inicio.js          # slideshow, números e botões de login da página inicial
+│   ├── inicio.js          # slideshow e números da capa
 │   ├── privacidade.html, termos.html
-│   ├── vendor/            # supabase-js servido do próprio site
+│   ├── vendor/            # supabase-js e pdf.js servidos do próprio site
 │   ├── estilo.css         # temas claro e escuro
-│   ├── img/               # logo e fotos do campus (CC BY 2.0)
+│   ├── img/               # logo do UnBPlanning, ícones de situação e fotos do campus (CC BY 2.0)
 │   └── dados/             # JSON gerados pelo extrator
 ├── coletor/coletor.js     # coleta no navegador (SIGAA)
 ├── extrator/              # ETL em Python
@@ -274,7 +330,7 @@ unbplanning/
 │   └── schema.sql
 ├── supabase/migrations/   # tabelas grades e perfis, RLS e apagar_minha_conta()
 ├── dados/grade.db         # banco SQLite
-├── tests/                 # pytest
+├── tests/                 # pytest e node --test
 ├── docs/img/              # imagens deste README
 └── vercel.json
 ```
@@ -290,6 +346,7 @@ SQLite, com o esquema em `extrator/schema.sql`:
 | `curriculo_componente` | Disciplinas de cada currículo: obrigatória (com semestre), optativa ou complementar |
 | `componente` | Disciplinas, com expressões de pré-requisito, co-requisito e equivalência |
 | `departamento`, `turma` | Turmas ofertadas por semestre: docente, horário, local e vagas |
+| `turma_reserva` | Vagas reservadas por curso em cada turma |
 | `turma_horario` | Horário de cada turma "explodido" em dia, turno e aula, para checar choques |
 
 ## Status e próximos passos
@@ -300,8 +357,14 @@ SQLite, com o esquema em `extrator/schema.sql`:
 - [x] Deploy estático na Vercel (unbplanning.vercel.app)
 - [x] Link de compartilhamento
 - [x] Login com Google e sincronização entre aparelhos (opcional)
-- [ ] Coletar os pré-requisitos (o coletor já está pronto)
+- [x] Pré-requisitos, co-requisitos e equivalências (6.258 disciplinas)
 - [x] Perfil com as disciplinas já cursadas e conferência de pré-requisitos
+- [x] Aba Sugerir e filtro de optativas por horário
+- [x] Vagas reservadas por curso
+- [x] Grade ativa e controle de faltas
+- [x] Confirmação de choque de horário e horário fixo de estágio ou trabalho
+- [x] Botão de ajuda com passo a passo e guia completo
+- [x] Importação do histórico do SIGAA e alerta de desligamento
 - [ ] Conferir a tabela de horários com o calendário oficial
 
 ---
