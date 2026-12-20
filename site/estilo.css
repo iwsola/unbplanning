@@ -381,7 +381,7 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 
   .rodape { flex-direction: column; padding: 16px; font-size: .75rem; }
 }
-body > :not(dialog):not(.ir-grade) { width: 100%; }
+body > :not(dialog):not(.ir-grade):not(.menu-celula) { width: 100%; }
 .link-gerado { width: 100%; margin-top: 8px; font: inherit; font-size: .8rem; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px; background: var(--campo); color: var(--texto); }
 
 /* ---------- Conta (login com Google) ---------- */
@@ -728,3 +728,14 @@ a.botao-link { display: inline; }
 .fixo-previa { margin: 12px 0 0; font-size: .85rem; color: var(--suave); min-height: 1.3em; }
 .fixo-previa.erro { color: var(--alerta); }
 .fixo-dlg .perigo { color: var(--erro); margin-right: auto; }
+
+/* Menu ao clicar num horário da grade */
+.menu-celula { position: fixed; left: 0; top: 0; z-index: 30; width: max-content; min-width: 220px; max-width: calc(100vw - 16px); padding: 6px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 12px 32px var(--sombra); display: grid; gap: 2px; }
+.menu-celula .menu-titulo { font-size: .78rem; font-weight: 600; color: var(--suave); padding: 4px 8px 6px; }
+.menu-celula button { text-align: left; border: 0; background: none; color: var(--texto); font: inherit; font-size: .9rem; padding: 8px 10px; border-radius: 6px; }
+.menu-celula button:hover, .menu-celula button:focus-visible { background: var(--hover); outline: none; }
+.menu-celula button.principal { font-weight: 600; color: var(--primaria); }
+.grade td.livre { cursor: pointer; }
+.grade td.livre.menu-aberto { background: var(--foco); outline: 2px solid var(--primaria); outline-offset: -2px; }
+.bloco.fixo.menu-aberto { outline: 2px solid var(--primaria); outline-offset: -2px; }
+.dica-fixo { margin: 6px 0 0; font-size: .8rem; }
