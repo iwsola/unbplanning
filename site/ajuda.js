@@ -39,6 +39,10 @@
           + 'Em <b>Meu perfil</b>, clique em <b>Importar do histórico</b> e envie o PDF (ou cole o texto dele). Confira a lista e clique em <b>Marcar</b>. '
           + 'O site nunca pede a sua senha do SIGAA, e o histórico é lido no seu navegador, sem ser enviado para nenhum servidor. '
           + 'Se o histórico for de outro currículo, o site oferece trocar.'],
+        ['Alerta de risco de desligamento',
+          'Ao importar o histórico, o perfil mostra <b>Risco de desligamento, pelo seu histórico</b>: matérias com 2 ou mais reprovações, '
+          + 'quantas aprovações faltam para a regra das 4 aprovações em dois semestres seguidos e os trancamentos parciais já usados. '
+          + 'É um alerta calculado pelo site, não uma decisão oficial: confirme com a coordenação. Reprovações e trancamentos ficam só neste aparelho, e o botão <b>Apagar daqui</b> remove.'],
         ['Marque as matérias que você já fez',
           'Também dá para marcar à mão: na lista por semestre, marque as matérias em que você foi aprovado ou que aproveitou. Use a busca para marcar uma de outro currículo pelo nome ou código. '
           + 'As equivalentes contam sozinhas.'],

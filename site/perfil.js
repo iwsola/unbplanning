@@ -203,6 +203,7 @@ function renderFeitas() {
     ? 'Nenhuma matéria marcada ainda. Se você é calouro, é só continuar.'
     : sug ? `Pelo que você marcou, a próxima obrigatória pendente é do ${sug}º semestre.`
       : 'Você marcou todas as obrigatórias do currículo. Parabéns!';
+  renderAlertas();
   if (abrirAoCarregar) { abrirAoCarregar = false; abrirHistorico(); }
 }
 
@@ -269,6 +270,78 @@ function configurarBusca() {
     if (ev.key === 'Enter') sug.querySelector('button')?.click();
   });
   document.addEventListener('click', (ev) => { if (!input.parentElement.contains(ev.target)) fechar(); });
+}
+
+// ---------- Alertas de risco de desligamento ----------
+// O histórico importado (só código, período e situação) fica neste aparelho, nunca na conta.
+const CHAVE_HISTORICO = 'grade-unb-historico';
+const RE_SIT = /^[A-Z]{2,6}$/, RE_PER = /^\d{4}\.\d$/;
+function carregarHistorico() {
+  try {
+    const h = JSON.parse(localStorage.getItem(CHAVE_HISTORICO));
+    if (!h || !Array.isArray(h.registros)) return null;
+    const registros = h.registros.filter((r) => r && RE_CODIGO.test(r.codigo) && RE_SIT.test(r.situacao) && (r.periodo == null || RE_PER.test(r.periodo)))
+      .slice(0, 500).map((r) => ({ codigo: r.codigo, periodo: r.periodo || null, situacao: r.situacao }));
+    return { importadoEm: typeof h.importadoEm === 'string' ? h.importadoEm : null, registros };
+  } catch { return null; }
+}
+function gravarHistorico(registros) {
+  try {
+    localStorage.setItem(CHAVE_HISTORICO, JSON.stringify({
+      importadoEm: new Date().toISOString(),
+      registros: registros.filter((r) => RE_CODIGO.test(r.codigo)).slice(0, 500)
+        .map((r) => ({ codigo: r.codigo, periodo: r.periodo, situacao: r.situacao })),
+    }));
+  } catch { /* sem espaço: segue sem alertas */ }
+}
+
+function renderAlertas() {
+  const h = carregarHistorico();
+  const caixa = $('alertas-historico');
+  caixa.hidden = !h || !dados;
+  if (caixa.hidden) return;
+  const cs = comps();
+  const feitas = new Set(perfil.feitas);
+  const { alertas, totalRep, totalTranc } = Historico.riscos(h.registros, {
+    obrigatoria: (c) => (cs[c] ? cs[c].tipo === 'obrigatoria' : null),
+    feita: (c) => cumpriu(c, feitas, cs),
+  });
+  $('alertas-data').textContent = h.importadoEm ? `Histórico importado em ${new Date(h.importadoEm).toLocaleDateString('pt-BR')}` : '';
+  $('alertas-totais').textContent = `No histórico: ${totalRep} reprovaç${totalRep === 1 ? 'ão' : 'ões'} e ${totalTranc} trancamento${totalTranc === 1 ? '' : 's'} parcia${totalTranc === 1 ? 'l' : 'is'}.`;
+  const nome = (c) => (cs[c]?.nome || dados.outros?.[c] ? ` ${titulo(cs[c]?.nome || dados.outros[c])}` : '');
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const itens = [];
+  const linha = (nivel, ...conteudo) => itens.push(el('li', { class: `alerta alerta-${nivel}` },
+    icone(nivel === 'alto' ? 'falta' : 'pendente', nivel === 'alto' ? 'Risco alto' : 'Atenção'), el('span', {}, ...conteudo)));
+  const umaRep = [], trancadas = [];
+  for (const a of alertas) {
+    if (a.tipo === 'reprovacoes' && a.rep === 1) { umaRep.push(a.codigo); continue; }
+    if (a.tipo === 'trancamento') { trancadas.push(a.codigo); continue; }
+    if (a.tipo === 'reprovacoes' && a.rep >= 3) {
+      linha(a.nivel, el('b', {}, a.codigo), nome(a.codigo), `: ${a.rep} reprovações e ainda sem aprovação. Pela regra da UnB, a 3ª reprovação na mesma obrigatória leva ao desligamento. `
+        + 'Se você continua no curso (por reintegração ou outra exceção), siga o plano combinado com a coordenação.');
+    } else if (a.tipo === 'reprovacoes') {
+      linha(a.nivel, el('b', {}, a.codigo), nome(a.codigo), a.obrigatoria
+        ? ': 2 reprovações. Uma 3ª reprovação nessa obrigatória leva ao desligamento, então passar nela é condição para sair do risco.'
+        : ': 2 reprovações. Se ela for obrigatória no seu currículo, uma 3ª reprovação leva ao desligamento.',
+      a.cursando ? ' Você está cursando agora.' : '');
+    } else if (a.tipo === 'quatro-passou') {
+      linha(a.nivel, `Em ${a.periodos[0]} e ${a.periodos[1]}, somados, você teve ${plural(a.aprov, 'aprovação', 'aprovações')}. A regra pede pelo menos 4 aprovações em dois semestres regulares seguidos. `
+        + 'Se você continua no curso, pode ter havido trancamento geral, justificativa ou outra exceção. Confirme com a coordenação.');
+    } else if (a.tipo === 'quatro') {
+      const extra = a.emCurso && a.matriculado < a.precisa
+        ? ` Você está matriculado em só ${plural(a.matriculado, 'disciplina', 'disciplinas')} neste semestre.` : '';
+      linha(a.nivel, `Em ${a.ultimo} você teve ${plural(a.aprovUltimo, 'aprovação', 'aprovações')}. Para somar 4 aprovações em dois semestres seguidos, `
+        + `precisa passar em pelo menos ${plural(a.precisa, 'disciplina', 'disciplinas')} em ${a.proximo}${a.emCurso ? '' : ' (o próximo semestre em que estiver matriculado)'}.${extra}`);
+    }
+  }
+  if (umaRep.length) linha('baixo', `Uma reprovação, ainda sem aprovação: ${umaRep.join(', ')}. Mais uma reprovação na mesma obrigatória deixa você em condição.`);
+  if (trancadas.length) linha('baixo', `Trancamento parcial já usado em ${trancadas.join(', ')}. Na mesma disciplina, outro trancamento só com justificativa.`);
+  if (!itens.length) {
+    itens.push(el('li', { class: 'alerta alerta-ok' }, icone('ok', 'Tudo certo'),
+      el('span', {}, 'Nenhum risco encontrado nas regras de reprovações e de aprovações por semestre.')));
+  }
+  $('lista-alertas').replaceChildren(...itens);
 }
 
 // ---------- Importar do histórico do SIGAA ----------
@@ -347,7 +420,7 @@ function prepararRevisao(lido) {
   const reprovadas = validas.filter((d) => d.estado === 'reprovada' && !feitasAntes.has(d.codigo));
 
   const achado = curriculoDoHistorico(lido.curriculo);
-  leitura = { achado };
+  leitura = { achado, registros: lido.registros };
   const trocar = $('historico-trocar');
   trocar.hidden = !achado || achado.curriculo.id === perfil.curriculo;
   if (!trocar.hidden) {
@@ -426,6 +499,7 @@ function salvarHistorico() {
   const achado = leitura?.achado;
   const troca = achado && !$('historico-trocar').hidden && $('historico-trocar-cb').checked;
   perfil.feitas = [...s].sort();
+  if ($('historico-guardar').checked && leitura?.registros) gravarHistorico(leitura.registros);
   if (troca) { perfil.curso = achado.curso.id; perfil.curriculo = achado.curriculo.id; }
   salvarPerfil();
   $('historico').close();
@@ -447,6 +521,10 @@ function configurarHistorico() {
   $('historico-ler').addEventListener('click', lerHistorico);
   $('historico-salvar').addEventListener('click', salvarHistorico);
   $('historico-trocar-cb').addEventListener('change', contarHistorico);
+  $('apagar-historico').addEventListener('click', () => {
+    try { localStorage.removeItem(CHAVE_HISTORICO); } catch { /* nada */ }
+    renderAlertas();
+  });
   $('historico-pdf').addEventListener('change', (ev) => {
     const f = ev.target.files[0];
     $('historico-arquivo-nome').textContent = f ? f.name : '';

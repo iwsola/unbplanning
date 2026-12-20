@@ -165,7 +165,85 @@ const Historico = (function () {
     return paginas.join('\n');
   }
 
-  return { ler, resumir, textoDoPdf, APROVADAS, CURSANDO, REPROVADAS };
+  // ---------- Alertas de risco de desligamento ----------
+  // Regras do Manual do Estudante / Manual do Calouro da UnB (DEG, 2026.2):
+  //  - 3 reprovações na mesma disciplina obrigatória: desligamento;
+  //  - menos de 4 aprovações em dois semestres regulares seguidos: desligamento;
+  //  - trancamento parcial (TR) só uma vez por disciplina; depois, só justificado.
+  // 2022.1 e 2022.2 não contam para a regra das 4 aprovações (resolução do CEPE de fev/2023).
+  // É um alerta calculado aqui, não decisão oficial.
+  const REPROVOU = new Set(['REP', 'REPF', 'REPMF', 'REPN', 'REPNF']);
+  const IGNORADOS = new Set(['2022.1', '2022.2']);
+  const regular = (p) => /^\d{4}\.[12]$/.test(p || '');
+  const seguinte = (p) => { const [a, s] = p.split('.').map(Number); return s === 1 ? `${a}.2` : `${a + 1}.1`; };
+  const ordem = (a, b) => a.localeCompare(b);
+
+  // opcoes: {obrigatoria(codigo) -> true|false|null, feita(codigo) -> bool}
+  function riscos(registros, opcoes = {}) {
+    const obrigatoria = opcoes.obrigatoria || (() => null);
+    const feita = opcoes.feita || (() => false);
+    const alertas = [];
+    const porCodigo = new Map();
+    for (const r of registros) {
+      if (!porCodigo.has(r.codigo)) porCodigo.set(r.codigo, []);
+      porCodigo.get(r.codigo).push(r);
+    }
+    let totalRep = 0, totalTranc = 0;
+    for (const [codigo, rs] of porCodigo) {
+      const rep = rs.filter((r) => REPROVOU.has(r.situacao)).length;
+      const tranc = rs.filter((r) => r.situacao === 'TRANC').length;
+      totalRep += rep; totalTranc += tranc;
+      const aprovada = rs.some((r) => APROVADAS.has(r.situacao)) || feita(codigo);
+      if (aprovada) continue;
+      const cursando = rs.some((r) => CURSANDO.has(r.situacao));
+      const obr = obrigatoria(codigo);
+      if (rep >= 3) {
+        alertas.push({ nivel: 'alto', tipo: 'reprovacoes', codigo, rep, cursando, obrigatoria: obr });
+      } else if (rep === 2) {
+        alertas.push({ nivel: obr === false ? 'medio' : 'alto', tipo: 'reprovacoes', codigo, rep, cursando, obrigatoria: obr });
+      } else if (rep === 1 && obr !== false) {
+        alertas.push({ nivel: 'baixo', tipo: 'reprovacoes', codigo, rep, cursando, obrigatoria: obr });
+      }
+      if (tranc >= 1) alertas.push({ nivel: 'baixo', tipo: 'trancamento', codigo, tranc, cursando });
+    }
+
+    // Regra das 4 aprovações em dois semestres regulares seguidos.
+    const periodos = new Map(); // período -> {aprov, concluido}
+    for (const r of registros) {
+      if (!regular(r.periodo) || IGNORADOS.has(r.periodo)) continue;
+      const p = periodos.get(r.periodo) || { aprov: 0, matr: 0, outros: 0 };
+      if (APROVADAS.has(r.situacao)) p.aprov++;
+      else if (CURSANDO.has(r.situacao)) p.matr++;
+      else p.outros++;
+      periodos.set(r.periodo, p);
+    }
+    // Semestre atual: o mais recente com matrícula em aberto (MATR). Os anteriores estão concluídos.
+    const atual = [...periodos].filter(([, p]) => p.matr > 0).map(([k]) => k).sort(ordem).pop() || null;
+    const concluidos = [...periodos.keys()].filter((k) => !atual || k < atual).sort(ordem);
+    const ultimo = concluidos[concluidos.length - 1];
+    if (ultimo) {
+      const aprovUltimo = periodos.get(ultimo).aprov;
+      const proximo = atual && atual > ultimo ? atual : null;
+      const anterior = concluidos[concluidos.length - 2];
+      if (anterior && seguinte(anterior) === ultimo) {
+        const soma = periodos.get(anterior).aprov + aprovUltimo;
+        if (soma < 4) alertas.push({ nivel: 'alto', tipo: 'quatro-passou', periodos: [anterior, ultimo], aprov: soma });
+      }
+      const precisa = 4 - aprovUltimo;
+      if (precisa > 0) {
+        const matr = proximo ? periodos.get(proximo).matr : null;
+        alertas.push({
+          nivel: proximo && matr < precisa ? 'alto' : (precisa >= 3 ? 'medio' : 'baixo'),
+          tipo: 'quatro', ultimo, aprovUltimo, precisa, proximo: proximo || seguinte(ultimo), matriculado: matr, emCurso: !!proximo,
+        });
+      }
+    }
+    const peso = { alto: 0, medio: 1, baixo: 2 };
+    alertas.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
+    return { alertas, totalRep, totalTranc };
+  }
+
+  return { ler, resumir, riscos, textoDoPdf, APROVADAS, CURSANDO, REPROVADAS };
 })();
 
 if (typeof module !== 'undefined') module.exports = Historico;
