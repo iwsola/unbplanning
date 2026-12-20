@@ -63,7 +63,7 @@
           'Algumas turmas guardam vagas para certos cursos. O aviso na turma diz se há vagas reservadas para o seu curso, ou se elas são de outro curso e você pode não conseguir entrar.'],
         ['Optativas e busca por horário',
           'Na aba <b>Optativas</b>, use <b>Só as que cabem na minha grade</b> ou <b>Buscar por horário</b>: marque os horários livres na mini-grade, ou digite um código do SIGAA (ex.: 35T23). '
-          + 'Atalho: clique num horário vazio da sua grade para ver as optativas daquele horário.'],
+          + 'Atalho: clique num horário vazio da sua grade e escolha <b>Buscar optativas neste horário</b>.'],
         ['Qualquer disciplina do currículo',
           'A busca acima da lista acha qualquer disciplina pelo nome ou código. Abra uma e use <b>Fixar na minha lista</b> para ela ficar junto das outras.'],
       ],
@@ -86,11 +86,14 @@
           'Embaixo de <b>Sua grade</b>, clique em <b>+ Horário de estágio ou trabalho</b>. Dê um nome (Estágio, Trabalho, Monitoria...) para aparecer na grade.'],
         ['Marque os horários',
           'Na mini-grade, clique ou arraste sobre os horários em que você não pode ter aula. Cada dia pode ter um horário diferente, então dá para encaixar escala flexível.'],
+        ['Atalho: marque direto na grade',
+          'Clique num horário vazio de <b>Sua grade</b> e escolha <b>Marcar como estágio</b>. O primeiro clique já cria o Estágio com aquela aula, e os seguintes vão somando. '
+          + 'Clicando num bloco de estágio, <b>Desmarcar este horário</b> tira só aquela aula.'],
         ['Mesmo horário em vários dias',
           'Em <b>Preencher rápido</b>, escolha os dias, a hora de início e de fim (ex.: 13:00 às 19:00) e clique em <b>Marcar na grade</b>. Depois ajuste um dia ou outro na mão, se precisar.'],
         ['Como ele afeta a grade',
           'Ao salvar, o horário aparece na grade e as turmas que caem nele saem. Turmas nesse horário ficam bloqueadas: o site avisa em vez de colocar. '
-          + 'Para mudar ou excluir, clique no bloco do horário na grade ou no item da lista. Você pode ter mais de um (ex.: estágio e curso de idiomas).'],
+          + 'Para mudar tudo ou excluir, clique no item da lista ou no bloco da grade e em <b>Editar</b>. Você pode ter mais de um (ex.: estágio e curso de idiomas).'],
       ],
     },
     {
