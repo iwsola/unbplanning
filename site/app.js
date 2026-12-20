@@ -150,6 +150,7 @@ async function iniciar() {
   configurarDestaque();
   configurarChoque();
   configurarCompromisso();
+  configurarMenuCelula();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
@@ -864,6 +865,79 @@ function configurarArrasteFixo() {
   });
 }
 
+// ---------- Menu ao clicar num horário da grade ----------
+// Horário livre: marcar como estágio (ou outro horário fixo) ou buscar optativas.
+// Horário de estágio: desmarcar só aquela aula ou abrir o horário completo.
+function fecharMenuCelula() {
+  const m = $('menu-celula');
+  if (m.hidden) return;
+  m.hidden = true;
+  m.innerHTML = '';
+  document.querySelector('.grade .menu-aberto')?.classList.remove('menu-aberto');
+}
+
+function marcarAulaFixa(aula, i) {
+  if (i == null) {
+    estado.compromissos.push({ nome: 'Estágio', aulas: [aula] });
+  } else {
+    const c = estado.compromissos[i];
+    c.aulas = ordenarAulas(new Set([...c.aulas, aula]));
+  }
+  const c = estado.compromissos[i ?? estado.compromissos.length - 1];
+  salvar(); renderTudo();
+  avisar(`${DIAS[aula[0]]} ${HORA[aula.slice(1)].inicio}–${HORA[aula.slice(1)].fim} marcado como ${c.nome}.`);
+}
+
+function desmarcarAulaFixa(aula, i) {
+  const c = estado.compromissos[i];
+  c.aulas = c.aulas.filter((a) => a !== aula);
+  if (!c.aulas.length) estado.compromissos.splice(i, 1);
+  salvar(); renderTudo();
+  avisar(c.aulas.length ? `Horário tirado de ${c.nome}.` : `${c.nome} saiu da grade.`);
+}
+
+function abrirMenuCelula(alvo, d, k, fixo = null) {
+  const m = $('menu-celula');
+  const jaAberto = !m.hidden && m.dataset.aula === d + k;
+  fecharMenuCelula();
+  if (jaAberto) return;
+  const aula = d + k;
+  const faixa = `${DIAS[d]} ${HORA[k].inicio}–${HORA[k].fim}`;
+  const botao = (texto, acao, classe) => el('button', { type: 'button', role: 'menuitem', class: classe || null,
+    onclick: () => { fecharMenuCelula(); acao(); } }, texto);
+  m.dataset.aula = aula;
+  m.append(el('div', { class: 'menu-titulo' }, faixa));
+  if (fixo != null) {
+    const c = estado.compromissos[fixo];
+    m.append(botao(`Desmarcar este horário de ${c.nome}`, () => desmarcarAulaFixa(aula, fixo)),
+      botao(`Editar ${c.nome} completo`, () => abrirCompromisso(fixo)));
+  } else {
+    if (!estado.compromissos.length) m.append(botao('Marcar como estágio', () => marcarAulaFixa(aula, null), 'principal'));
+    else estado.compromissos.forEach((c, i) => m.append(botao(`Marcar como ${c.nome}`, () => marcarAulaFixa(aula, i), i === 0 ? 'principal' : null)));
+    m.append(botao('Buscar optativas neste horário', () => buscarOptativasEm(d, k)));
+  }
+  m.hidden = false;
+  alvo.classList.add('menu-aberto');
+  // Posiciona embaixo da célula, sem sair da tela.
+  const r = alvo.getBoundingClientRect();
+  const w = m.offsetWidth, h = m.offsetHeight;
+  let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+  let y = r.bottom + 6;
+  if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+  m.style.left = `${x}px`; m.style.top = `${y}px`;
+  m.querySelector('button')?.focus();
+}
+
+function configurarMenuCelula() {
+  document.addEventListener('pointerdown', (ev) => {
+    const m = $('menu-celula');
+    if (!m.hidden && !m.contains(ev.target) && !ev.target.closest('.grade .menu-aberto')) fecharMenuCelula();
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharMenuCelula(); });
+  addEventListener('resize', fecharMenuCelula);
+  document.addEventListener('scroll', fecharMenuCelula, true);
+}
+
 function abrirCompromisso(i = null) {
   editandoFixo = i;
   const c = i == null ? null : estado.compromissos[i];
@@ -958,14 +1032,14 @@ function renderGrade() {
       dias.map((d) => {
         const itens = ocupacao[`${d}${k}`] || [];
         if (!itens.length) return el('td', {
-          class: 'livre', title: `Buscar optativas para ${DIAS[d]} ${faixaDe(k).inicio}–${faixaDe(k).fim}`,
-          onclick: () => buscarOptativasEm(d, k),
+          class: 'livre', title: `${DIAS[d]} ${ini}–${fim}: marcar como estágio ou buscar optativas`,
+          onclick: (ev) => abrirMenuCelula(ev.currentTarget, d, k),
         });
         const choque = itens.length > 1;
         return el('td', { class: choque ? 'choque' : null },
           itens.map(({ codigo, t, previa, fixo, i }) => fixo ? el('button', {
-            type: 'button', class: 'bloco fixo', title: `${fixo.nome} · ${descreverCompromisso(fixo)} (clique para editar)`,
-            onclick: () => abrirCompromisso(i),
+            type: 'button', class: 'bloco fixo', title: `${fixo.nome} · ${descreverCompromisso(fixo)}`,
+            onclick: (ev) => abrirMenuCelula(ev.currentTarget, d, k, i),
           }, fixo.nome) : el('div', {
             class: `bloco${previa ? ' previa' : ''}`, style: `--cor:${corDe(codigo)}`,
             title: `${codigo} ${comps[codigo]?.nome || ''} · Turma ${t.turma} · ${t.local || ''}`,
