@@ -34,8 +34,13 @@
         ['Curso e currículo',
           'Em <b>Meu perfil</b> escolha o seu curso e o currículo em que você está (o ano de entrada costuma indicar qual é). '
           + 'Dá para trocar depois, quando quiser.'],
+        ['Importe do histórico do SIGAA',
+          'O jeito mais rápido de marcar o que você já fez: no SIGAA, abra o menu <b>Ensino</b> e clique em <b>Emitir Histórico</b> para baixar o PDF. '
+          + 'Em <b>Meu perfil</b>, clique em <b>Importar do histórico</b> e envie o PDF (ou cole o texto dele). Confira a lista e clique em <b>Marcar</b>. '
+          + 'O site nunca pede a sua senha do SIGAA, e o histórico é lido no seu navegador, sem ser enviado para nenhum servidor. '
+          + 'Se o histórico for de outro currículo, o site oferece trocar.'],
         ['Marque as matérias que você já fez',
-          'Na lista por semestre, marque as matérias em que você foi aprovado ou que aproveitou. Use a busca para marcar uma de outro currículo pelo nome ou código. '
+          'Também dá para marcar à mão: na lista por semestre, marque as matérias em que você foi aprovado ou que aproveitou. Use a busca para marcar uma de outro currículo pelo nome ou código. '
           + 'As equivalentes contam sozinhas.'],
         ['Optativas',
           'As optativas do currículo ficam em <b>Optativas do currículo</b>, com filtro por nome. As que você já fez vão para a subseção <b>Optativas já feitas</b>.'],
