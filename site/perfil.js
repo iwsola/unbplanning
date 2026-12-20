@@ -206,7 +206,7 @@ function renderFeitas() {
 }
 
 // Optativas do currículo: lista com filtro e a carga horária optativa já cumprida.
-let optAberta = false;
+let optAberta = false, optJaAberta = false;
 function renderOptativas(feitas, cs) {
   const opts = dados.componentes.filter((c) => c.tipo !== 'obrigatoria')
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -224,9 +224,19 @@ function renderOptativas(feitas, cs) {
   if (optAberta) det.open = true;
   const q = normal($('filtro-opt-feitas').value.trim());
   const visiveis = q ? opts.filter((c) => normal(c.codigo).includes(q) || normal(c.nome).includes(q)) : opts;
-  $('lista-opt-feitas').replaceChildren(...(visiveis.length
-    ? visiveis.map((c) => linhaFeita(c, feitas, cs))
-    : [el('li', { class: 'vazio' }, 'Nenhuma optativa com esse nome.')]));
+  // As já feitas (marcadas ou cumpridas por equivalência) ficam escondidas numa subseção recolhida.
+  const jaFeitas = visiveis.filter((c) => cumpriu(c.codigo, feitas, cs));
+  const pendentes = visiveis.filter((c) => !cumpriu(c.codigo, feitas, cs));
+  $('lista-opt-feitas').replaceChildren(...(pendentes.length
+    ? pendentes.map((c) => linhaFeita(c, feitas, cs))
+    : [el('li', { class: 'vazio' }, q
+      ? (jaFeitas.length ? 'Só aparece entre as optativas já feitas.' : 'Nenhuma optativa com esse nome.')
+      : 'Você já marcou todas as optativas deste currículo.')]));
+  const sub = $('opt-ja-feitas');
+  sub.hidden = !jaFeitas.length;
+  $('contagem-opt-ja').textContent = String(jaFeitas.length);
+  sub.open = optJaAberta || (!!q && jaFeitas.length > 0);
+  $('lista-opt-ja-feitas').replaceChildren(...jaFeitas.map((c) => linhaFeita(c, feitas, cs)));
 }
 const curriculoAtual = () => cursoDe(perfil.curso)?.curriculos.find((r) => r.id === perfil.curriculo);
 
@@ -298,7 +308,8 @@ async function iniciar() {
     carregarCurriculo();
   });
   $('continuar').addEventListener('click', continuar);
-  $('optativas-feitas').addEventListener('toggle', (ev) => { optAberta = ev.target.open; });
+  $('optativas-feitas').addEventListener('toggle', (ev) => { if (ev.target.id === 'optativas-feitas') optAberta = ev.target.open; });
+  $('opt-ja-feitas').addEventListener('toggle', (ev) => { if (!$('filtro-opt-feitas').value.trim()) optJaAberta = ev.target.open; });
   $('filtro-opt-feitas').addEventListener('input', () => renderOptativas(new Set(perfil.feitas), comps()));
   configurarBusca();
   renderOndeSalva();
