@@ -46,6 +46,34 @@
         <div id="progresso" class="progresso" aria-live="polite"></div>
       </div>
       <p class="suave pequeno">Marque as que você já foi aprovado (ou aproveitou). Elas ficam salvas no seu perfil, e as equivalentes contam automaticamente.</p>
+      <div class="importar-historico">
+        <div>
+          <strong>Tem o histórico do SIGAA?</strong>
+          <span class="suave pequeno">Envie o PDF e as matérias em que você foi aprovado são marcadas sozinhas. Sem senha: o arquivo é lido aqui mesmo, no seu navegador.</span>
+        </div>
+        <button id="abrir-historico" class="botao-secundario" type="button">Importar do histórico</button>
+      </div>
+      <p id="historico-status" class="historico-status" role="status" hidden></p>
+      <section id="alertas-historico" class="alertas-historico" aria-labelledby="t-alertas" hidden>
+        <div class="alertas-topo">
+          <h4 id="t-alertas">Risco de desligamento, pelo seu histórico</h4>
+          <span id="alertas-data" class="suave pequeno"></span>
+        </div>
+        <p id="alertas-totais" class="suave pequeno"></p>
+        <ul id="lista-alertas" class="lista-alertas"></ul>
+        <details class="alertas-regras">
+          <summary>Regras de desligamento da UnB</summary>
+          <ul>
+            <li>3 reprovações na mesma disciplina obrigatória.</li>
+            <li>Menos de 4 aprovações em dois semestres regulares seguidos.</li>
+            <li>Não cumprir uma condição acadêmica (por exemplo, depois da 2ª reprovação numa obrigatória, ser aprovado nela).</li>
+            <li>Dois semestres seguidos sem matrícula e sem trancamento geral (abandono).</li>
+            <li>Passar do prazo máximo de permanência no curso.</li>
+          </ul>
+          <p>Trancamento geral: até 2 vezes no curso sem justificativa. Trancamento parcial: uma vez por disciplina; depois disso, só com justificativa. Os semestres 2022.1 e 2022.2 não contam para a regra das 4 aprovações.</p>
+        </details>
+        <p class="alertas-aviso">Este é um alerta calculado pelo UnBPlanning com as regras do <a href="https://deg.unb.br/wp-content/uploads/manual_do_calouro_2026_2.pdf" target="_blank" rel="noopener">Manual do Calouro da UnB</a>. Não é uma decisão oficial: confirme a sua situação com a coordenação do curso. Reprovações e trancamentos ficam guardados só neste aparelho. <button id="apagar-historico" class="botao-link" type="button">Apagar daqui</button></p>
+      </section>
       <p id="aviso-construcao" class="aviso-construcao" hidden><img class="icone" src="img/icone-pendente.png" alt="Atenção" width="16" height="16">Equivalências e pré-requisitos em construção: ainda estamos coletando esses dados do SIGAA. Desculpe o transtorno! Pode marcar suas matérias normalmente, elas já ficam salvas.</p>
       <div class="busca">
         <input id="busca-feita" type="search" placeholder="Buscar e marcar qualquer disciplina: nome ou código (vale de outro currículo)" autocomplete="off">
@@ -71,6 +99,49 @@
     </div>
   </main>
 
+  <dialog id="historico" class="destaque historico-dlg" aria-labelledby="historico-titulo">
+    <div class="destaque-topo">
+      <span id="historico-titulo" class="passo">Importar do histórico do SIGAA</span>
+      <button id="historico-fechar" class="x" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div id="historico-passo1">
+      <ol class="historico-passos">
+        <li>Entre no SIGAA e, no menu <b>Ensino</b>, clique em <b>Emitir Histórico</b>. Ele baixa um PDF.</li>
+        <li>Envie esse PDF aqui. Se preferir, abra o PDF, selecione tudo (Ctrl+A), copie e cole o texto na caixa.</li>
+        <li>Confira a lista do que foi encontrado e salve no seu perfil.</li>
+      </ol>
+      <p class="historico-privacidade">O UnBPlanning nunca pede a sua senha do SIGAA. O histórico é lido aqui mesmo, no seu navegador, e não é enviado para nenhum servidor. Só os códigos das matérias que você confirmar ficam no seu perfil.</p>
+      <label class="historico-arquivo">
+        <span class="botao-secundario">Escolher o PDF do histórico</span>
+        <input id="historico-pdf" type="file" accept="application/pdf,.pdf">
+        <span id="historico-arquivo-nome" class="suave pequeno"></span>
+      </label>
+      <label class="historico-colar suave pequeno" for="historico-texto">Ou cole o texto do histórico:</label>
+      <textarea id="historico-texto" rows="5" placeholder="Cole aqui o texto do histórico (tabela Componentes Curriculares Cursados/Cursando)"></textarea>
+      <p id="historico-erro" class="historico-erro" role="alert" hidden></p>
+      <div class="destaque-acoes">
+        <button id="historico-cancelar" class="botao-secundario" type="button">Cancelar</button>
+        <button id="historico-ler" class="botao-principal botao-pequeno" type="button">Ler histórico</button>
+      </div>
+    </div>
+    <div id="historico-passo2" hidden>
+      <p id="historico-resumo" class="historico-resumo"></p>
+      <label id="historico-trocar" class="historico-trocar" hidden>
+        <input id="historico-trocar-cb" type="checkbox">
+        <span id="historico-trocar-texto"></span>
+      </label>
+      <div id="historico-listas" class="historico-listas"></div>
+      <label class="historico-guardar">
+        <input id="historico-guardar" type="checkbox" checked>
+        <span>Guardar reprovações e trancamentos só neste aparelho, para avisar sobre risco de desligamento.</span>
+      </label>
+      <div class="destaque-acoes">
+        <button id="historico-voltar" class="botao-secundario" type="button">Voltar</button>
+        <button id="historico-salvar" class="botao-principal botao-pequeno" type="button">Salvar no perfil</button>
+      </div>
+    </div>
+  </dialog>
+
   <footer class="rodape">
     <span>Grade Horária UnB · projeto independente, sem vínculo oficial com a UnB.</span>
     <span>Dados públicos do SIGAA. Confira sempre no SIGAA antes de se matricular.</span>
@@ -81,6 +152,7 @@
   <script src="ajuda.js"></script>
   <script src="config.js"></script>
   <script src="nuvem.js"></script>
+  <script src="historico.js"></script>
   <script src="perfil.js"></script>
 </body>
 </html>
