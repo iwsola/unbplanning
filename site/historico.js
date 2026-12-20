@@ -38,8 +38,29 @@ const Historico = (function () {
   }
 
   // Lê o texto do histórico. Devolve {curriculo, curso, achouTabela, registros}.
-  // registros: [{codigo, nome, periodo, mencao, situacao}] na ordem do histórico.
+  // registros: [{codigo, nome, periodo, mencao, situacao, via?}] na ordem do histórico.
   function ler(texto) {
+    const r = lerTabela(texto);
+    r.registros.push(...lerEquivalencias(texto));
+    return r;
+  }
+
+  // Seção "Equivalências:" do fim do histórico, com as equivalências do currículo da pessoa:
+  //   Cumpriu ENE0177 - ELETROMAGNETISMO 1 (60h) através de IFD0179 - FISICA 3 (60h)
+  // A disciplina cumprida (ENE0177) não aparece na tabela; só a que foi cursada (marcada com "e").
+  function lerEquivalencias(texto) {
+    const t = String(texto || '').replace(/\s+/g, ' ');
+    const registros = [];
+    const re = /Cumpriu\s+([A-Z]{2,5}\d{3,5})\s*-\s*(.+?)\s*\(\s*\d+\s*h\s*\)\s*atrav[ée]s\s+d[eo]s?\s+(.{0,400}?)(?=\s*Cumpriu\s|\s*Aten[çc][ãa]o\b|\s*Para verificar\b|$)/gi;
+    for (const m of t.matchAll(re)) {
+      const via = [...new Set(m[3].match(/\b[A-Z]{2,5}\d{3,5}\b/g) || [])];
+      if (!via.length) continue;
+      registros.push({ codigo: m[1], nome: m[2].trim(), periodo: null, mencao: null, situacao: 'CUMP', via });
+    }
+    return registros;
+  }
+
+  function lerTabela(texto) {
     const limpo = String(texto || '').replace(/\r\n?/g, '\n').replace(/[\u00a0\t]/g, ' ');
     const cur = limpo.match(/Curr[íi]culo\s*:\s*(\S+)\s*-\s*(\d{4}\.\d)/i);
     const curso = limpo.match(/Curso\s*:\s*([^\n]+?)(?:\s{2,}|\n|$)/i);
@@ -123,6 +144,7 @@ const Historico = (function () {
       const atual = porCodigo.get(r.codigo) || { codigo: r.codigo, nome: '', situacoes: [], periodo: null };
       atual.situacoes.push(r.situacao);
       if (r.nome && !atual.nome) atual.nome = r.nome;
+      if (r.via) atual.via = r.via;
       if (APROVADAS.has(r.situacao)) { atual.periodo = r.periodo || atual.periodo; atual.mencao = r.mencao || atual.mencao; }
       porCodigo.set(r.codigo, atual);
     }
