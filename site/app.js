@@ -744,7 +744,7 @@ function renderGrade() {
   const corpo = el('tbody');
   for (const [k, ini, fim] of linhas) {
     corpo.append(el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
-      el('th', { class: 'hora' }, el('span', {}, ini), el('small', {}, k)),
+      rotuloHora(k, ini, fim),
       dias.map((d) => {
         const itens = ocupacao[`${d}${k}`] || [];
         if (!itens.length) return el('td', {
@@ -943,7 +943,7 @@ function exportarGrade(formato = 'png') {
   const ini = Math.max(0, Math.min(...idx) - 1), fim = Math.min(AULAS.length - 1, Math.max(...idx) + 1);
   const linhas = AULAS.slice(ini, fim + 1);
 
-  const L = 1200, M = 48, colHora = 96, altLinha = 40;
+  const L = 1200, M = 48, colHora = 150, altLinha = 40;
   const colDia = (L - 2 * M - colHora) / dias.length;
   const fonte = (peso, tam) => `${peso} ${tam}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   const medir = document.createElement('canvas').getContext('2d');
@@ -997,10 +997,10 @@ function exportarGrade(formato = 'png') {
   // Tabela
   ctx.font = fonte(600, 15); ctx.textAlign = 'center'; ctx.fillStyle = '#374151';
   dias.forEach((d, i) => ctx.fillText(DIAS[d], M + colHora + colDia * (i + 0.5), topoTabela + altLinha / 2));
-  linhas.forEach(([k, hi], r) => {
+  linhas.forEach(([k, hi, hf], r) => {
     const y = topoTabela + altLinha * (r + 1);
     ctx.textAlign = 'right'; ctx.fillStyle = '#374151'; ctx.font = fonte(600, 15);
-    ctx.fillText(hi, M + colHora - 34, y + altLinha / 2);
+    ctx.fillText(`${hi}–${hf}`, M + colHora - 34, y + altLinha / 2);
     ctx.fillStyle = '#9ca3af'; ctx.font = fonte(400, 12);
     ctx.fillText(k, M + colHora - 10, y + altLinha / 2);
     ctx.strokeStyle = (k === 'T1' || k === 'N1') ? '#9ca3af' : '#e5e7eb';

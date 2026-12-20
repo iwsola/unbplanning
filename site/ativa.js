@@ -485,8 +485,8 @@ function gradeSemanal(lista, cores) {
   const linhas = idx.length ? AULAS.slice(Math.min(...idx), Math.max(...idx) + 1) : [];
   return el('div', { class: 'grade-rolagem' }, el('table', { class: 'grade' },
     el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {}, DIAS[d])))),
-    el('tbody', {}, linhas.map(([k, ini]) => el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
-      el('th', { class: 'hora' }, el('span', {}, ini), el('small', {}, k)),
+    el('tbody', {}, linhas.map(([k, ini, fim]) => el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
+      rotuloHora(k, ini, fim),
       dias.map((d) => {
         const itens = ocup[`${d}${k}`] || [];
         return el('td', { class: itens.length > 1 ? 'choque' : null },

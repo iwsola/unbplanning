@@ -118,11 +118,12 @@ h2 { font-size: 1.1rem; margin: 0; }
 .grade-rolagem { overflow-x: auto; }
 .grade { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .78rem; }
 .grade th { font-weight: 600; color: var(--suave); padding: 4px; }
-.grade thead th:first-child { width: 58px; }
+.grade thead th:first-child { width: 104px; }
 .grade td { border: 1px solid var(--borda); height: 26px; padding: 1px; vertical-align: middle; }
 .grade tr.quebra td, .grade tr.quebra th { border-top: 2px solid var(--linha-turno); }
 .grade .hora { text-align: right; white-space: nowrap; }
 .grade .hora small { margin-left: 4px; color: var(--hora); font-weight: 400; }
+.grade .hora .fim { font-weight: 400; }
 .grade td.choque { background: var(--choque); }
 .bloco { background: var(--cor); color: #fff; border-radius: 4px; padding: 2px 4px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bloco.previa { background: color-mix(in srgb, var(--cor) 30%, var(--cartao)); color: var(--texto); outline: 1px dashed var(--cor); }
@@ -364,7 +365,9 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
   .coluna-grade { padding: 12px 10px; }
   .grade { font-size: .68rem; }
   .grade thead th:first-child { width: 40px; }
-  .grade .hora small { display: none; }
+  .grade .hora small, .grade .hora .faixa > .ate { display: none; }
+  .grade .hora .faixa > span:not(.ate) { display: block; line-height: 1.15; }
+  .grade .hora .fim { font-size: .58rem; color: var(--hora); }
   .grade td { height: 24px; }
   .bloco { padding: 2px 1px; font-size: .6rem; text-overflow: clip; letter-spacing: -.01em; }
   .linha-salvar { flex-wrap: wrap; }

@@ -26,6 +26,11 @@ const AULAS = [
   ['T4', '16:00', '16:55'], ['T5', '16:55', '17:50'], ['T6', '18:00', '18:55'], ['N1', '19:00', '19:50'],
   ['N2', '19:50', '20:40'], ['N3', '20:50', '21:40'], ['N4', '21:40', '22:30'],
 ];
+// Rótulo da linha da grade: início e fim da aula (ex.: 08:00–08:55) e o código SIGAA.
+// Mostrar só o início confundia: 08:00, 08:55, 10:00 parecia uma escala com buraco.
+const rotuloHora = (k, ini, fim) => el('th', { class: 'hora', title: `${k}: ${ini} às ${fim}` },
+  el('span', { class: 'faixa' }, el('span', {}, ini), el('span', { class: 'ate' }, '–'), el('span', { class: 'fim' }, fim)),
+  el('small', {}, k));
 const HORA = Object.fromEntries(AULAS.map(([k, i, f]) => [k, { inicio: i, fim: f }]));
 const CORES = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
 
