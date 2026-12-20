@@ -682,3 +682,10 @@ a.botao-link { display: inline; }
 .botao-req.aberto { background: var(--foco); border-color: var(--primaria); color: var(--primaria); font-weight: 600; }
 .botao-req:disabled { opacity: .55; cursor: default; }
 .painel-req { margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); line-height: 1.9; }
+
+/* Confirmação de choque de horário */
+.choque-dlg { width: min(520px, calc(100vw - 32px)); }
+.choque-dlg p { margin: 6px 0; }
+.choque-lista { margin: 8px 0; padding-left: 18px; }
+.choque-lista li { margin: 4px 0; }
+.choque-pergunta { font-weight: 600; }
