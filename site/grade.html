@@ -89,6 +89,10 @@
         <table id="grade" class="grade"></table>
       </div>
       <ul id="escolhidas" class="escolhidas"></ul>
+      <section class="fixos" aria-label="Estágio, trabalho e outros horários fixos">
+        <ul id="lista-fixos" class="escolhidas lista-fixos"></ul>
+        <button id="add-fixo" class="botao-secundario botao-fixo" type="button">+ Horário de estágio ou trabalho</button>
+      </section>
 
       <section class="salvar-grade" aria-label="Salvar e exportar">
         <p id="editando" class="editando"></p>
@@ -136,11 +140,41 @@
     </div>
     <p id="choque-texto"></p>
     <ul id="choque-lista" class="choque-lista"></ul>
-    <p class="choque-pergunta">Deseja substituir? As matérias acima saem da grade e esta entra no lugar.</p>
+    <p id="choque-pergunta" class="choque-pergunta">Deseja substituir? As matérias acima saem da grade e esta entra no lugar.</p>
+    <p id="choque-dica" class="suave" hidden>Escolha outra turma ou mude esse horário em “Sua grade”.</p>
     <div class="destaque-acoes">
       <button id="choque-cancelar" class="botao-secundario" type="button">Cancelar</button>
       <button id="choque-substituir" class="botao-principal botao-pequeno" type="button">Substituir</button>
     </div>
+  </dialog>
+
+  <dialog id="compromisso" class="destaque fixo-dlg" aria-labelledby="fixo-titulo">
+    <form id="fixo-form" method="dialog">
+      <div class="destaque-topo">
+        <span id="fixo-titulo" class="passo">Estágio ou trabalho</span>
+        <button id="fixo-fechar" class="x" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p class="suave fixo-intro">Reserve o horário em que você não pode ter aula. As turmas que caem nele ficam bloqueadas na grade.</p>
+      <label class="fixo-campo">Nome
+        <input id="fixo-nome" type="text" maxlength="30" placeholder="Ex.: Estágio" autocomplete="off" list="fixo-nomes">
+        <datalist id="fixo-nomes"><option value="Estágio"><option value="Trabalho"><option value="Monitoria"><option value="Iniciação científica"><option value="Curso de idiomas"></datalist>
+      </label>
+      <fieldset class="fixo-dias">
+        <legend>Dias</legend>
+        <div id="fixo-dias" class="dias-botoes"></div>
+        <button id="fixo-uteis" type="button" class="link-botao">Seg a Sex</button>
+      </fieldset>
+      <div class="fixo-horas">
+        <label class="fixo-campo">Das <input id="fixo-inicio" type="time" step="300" required></label>
+        <label class="fixo-campo">às <input id="fixo-fim" type="time" step="300" required></label>
+      </div>
+      <p id="fixo-previa" class="fixo-previa" role="status"></p>
+      <div class="destaque-acoes">
+        <button id="fixo-excluir" class="botao-secundario perigo" type="button" hidden>Excluir</button>
+        <button id="fixo-cancelar" class="botao-secundario" type="button">Cancelar</button>
+        <button id="fixo-salvar" class="botao-principal botao-pequeno" type="submit">Salvar</button>
+      </div>
+    </form>
   </dialog>
 
   <footer class="rodape">

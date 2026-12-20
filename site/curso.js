@@ -64,7 +64,8 @@ function continuar() {
   const antigo = carregarSalvo();
   const mesmo = antigo.curriculo === escolha.curriculo;
   gravarSalvo({
-    ...(mesmo ? antigo : {}), // trocar de currículo começa uma grade nova
+    // Trocar de currículo começa uma grade nova; estágio/trabalho continua.
+    ...(mesmo ? antigo : { compromissos: antigo.compromissos }),
     curso: escolha.curso, curriculo: escolha.curriculo, semestre: escolha.semestre,
   });
   // Primeira vez: o curso e o currículo viram o perfil e a pessoa marca o que já fez.

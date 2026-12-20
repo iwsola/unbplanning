@@ -48,6 +48,31 @@ function descreverHorario(codigo) {
 }
 const limparDocente = (d) => (d || '').replace(/\s*\(\d+h\)/g, ',').replace(/,\s*$/, '').replace(/,(?=\S)/g, ', ');
 
+// ---------- Compromissos fixos (estágio, trabalho...) ----------
+// {nome, dias: "23456", inicio: "14:00", fim: "18:00"}. As aulas ocupadas saem do horário:
+// toda aula que tem algum pedaço dentro do intervalo fica bloqueada.
+const LIMITE_COMPROMISSOS = 8;
+const RE_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+function validarCompromissos(lista) {
+  if (!Array.isArray(lista)) return [];
+  const res = [];
+  for (const c of lista.slice(0, LIMITE_COMPROMISSOS)) {
+    if (!c || typeof c !== 'object') continue;
+    const nome = typeof c.nome === 'string' ? c.nome.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 30) : '';
+    const dias = typeof c.dias === 'string' ? [...new Set(c.dias)].filter((d) => /^[2-7]$/.test(d)).sort().join('') : '';
+    if (!dias || !RE_HHMM.test(c.inicio) || !RE_HHMM.test(c.fim) || c.inicio >= c.fim) continue;
+    res.push({ nome: nome || 'Compromisso', dias, inicio: c.inicio, fim: c.fim });
+  }
+  return res;
+}
+const aulasDoCompromisso = (c) => [...c.dias].flatMap((d) => AULAS.filter(([, i, f]) => i < c.fim && f > c.inicio).map(([k]) => d + k));
+function descreverCompromisso(c) {
+  const dias = [...c.dias].map((d) => DIAS[d]);
+  const seguidos = dias.length > 2 && [...c.dias].every((d, i, a) => i === 0 || Number(d) === Number(a[i - 1]) + 1);
+  const txt = seguidos ? `${dias[0]} a ${dias.at(-1)}` : dias.length > 1 ? dias.slice(0, -1).join(', ') + ' e ' + dias.at(-1) : dias[0];
+  return `${txt} ${c.inicio}–${c.fim}`;
+}
+
 const CHAVE = 'grade-unb';
 function carregarSalvo() {
   try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; }
@@ -110,8 +135,10 @@ function validarGrade(g, { exigeId = false } = {}) {
   if (exigeId && !id) return null;
   const periodo = typeof g.periodo === 'string' && /^\d{4}\.\d$/.test(g.periodo) ? g.periodo : null;
   const frequencia = validarFrequencia(g.frequencia);
+  const compromissos = validarCompromissos(g.compromissos);
   return {
     ...(id ? { id } : {}), nome, curso, curriculo, semestre, atrasadas: g.atrasadas === true, extras, escolhidas, periodo,
+    ...(compromissos.length ? { compromissos } : {}),
     ...(g.ativa === true ? { ativa: true } : {}),
     ...(frequencia ? { frequencia } : {}),
     criadaEm: dataISO(g.criadaEm), atualizadaEm: dataISO(g.atualizadaEm),
@@ -150,7 +177,8 @@ const novoIdGrade = () => {
 function linkDaGrade(g) {
   const v = validarGrade(g);
   if (!v) return null;
-  const json = JSON.stringify({ v: 1, n: v.nome, c: v.curso, r: v.curriculo, s: v.semestre, a: v.atrasadas ? 1 : 0, x: v.extras, e: v.escolhidas, p: v.periodo });
+  const json = JSON.stringify({ v: 1, n: v.nome, c: v.curso, r: v.curriculo, s: v.semestre, a: v.atrasadas ? 1 : 0, x: v.extras, e: v.escolhidas, p: v.periodo,
+    ...(v.compromissos ? { h: v.compromissos.map((c) => [c.nome, c.dias, c.inicio, c.fim]) } : {}) });
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -166,7 +194,8 @@ function lerGradeDoLink(hash = location.hash) {
     const json = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
     const o = JSON.parse(json);
     if (!o || o.v !== 1) return null;
-    return validarGrade({ nome: o.n, curso: o.c, curriculo: o.r, semestre: o.s, atrasadas: o.a === 1, extras: o.x, escolhidas: o.e, periodo: o.p });
+    return validarGrade({ nome: o.n, curso: o.c, curriculo: o.r, semestre: o.s, atrasadas: o.a === 1, extras: o.x, escolhidas: o.e, periodo: o.p,
+      compromissos: Array.isArray(o.h) ? o.h.map((x) => (Array.isArray(x) ? { nome: x[0], dias: x[1], inicio: x[2], fim: x[3] } : null)) : [] });
   } catch { return null; }
 }
 // ---------- Grade ativa (só com login) ----------
@@ -249,7 +278,7 @@ function excluirGrade(id) {
 function abrirGrade(g) {
   gravarSalvo({
     curso: g.curso, curriculo: g.curriculo, semestre: g.semestre, atrasadas: g.atrasadas,
-    extras: g.extras || [], escolhidas: g.escolhidas || {}, aberta: g.id,
+    extras: g.extras || [], escolhidas: g.escolhidas || {}, compromissos: g.compromissos || [], aberta: g.id,
   });
   location.href = 'grade.html';
 }

@@ -692,3 +692,30 @@ a.botao-link { display: inline; }
 .choque-lista { margin: 8px 0; padding-left: 18px; }
 .choque-lista li { margin: 4px 0; }
 .choque-pergunta { font-weight: 600; }
+
+/* ---------- Estágio, trabalho e outros horários fixos ---------- */
+.bloco.fixo { display: block; width: 100%; border: 0; font: inherit; font-size: inherit; font-weight: 600; cursor: pointer;
+  color: var(--texto); background: repeating-linear-gradient(135deg, var(--realce) 0 6px, var(--borda) 6px 12px); }
+.bloco.fixo:hover, .bloco.fixo:focus-visible { outline: 2px solid var(--suave); outline-offset: -2px; }
+.fixos { margin-top: 8px; }
+.lista-fixos:empty { display: none; }
+.lista-fixos { margin-top: 6px; }
+.bolinha.fixo { background: repeating-linear-gradient(135deg, var(--suave) 0 3px, var(--borda) 3px 6px); }
+.fixo-editar { flex: 1; text-align: left; color: var(--texto); text-decoration: none; padding: 0; }
+.fixo-editar:hover { text-decoration: underline; }
+.botao-fixo { margin-top: 8px; }
+.fixo-dlg { width: min(460px, calc(100vw - 32px)); }
+.fixo-intro { margin: 0 0 12px; font-size: .9rem; }
+.fixo-campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--suave); }
+.fixo-campo input { font: inherit; font-size: 1rem; color: var(--texto); background: var(--campo); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; }
+.fixo-dias { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fixo-dias legend { font-size: .85rem; color: var(--suave); padding: 0; margin-bottom: 4px; }
+.dias-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.dias-botoes .dia { min-width: 48px; padding: 7px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); font: inherit; font-size: .9rem; }
+.dias-botoes .dia.marcado { background: var(--primaria); border-color: var(--primaria); color: #fff; font-weight: 600; }
+:root[data-tema="escuro"] .dias-botoes .dia.marcado { color: #0f1419; }
+.fixo-horas { display: flex; gap: 12px; margin-top: 12px; }
+.fixo-horas .fixo-campo { flex: 1; }
+.fixo-previa { margin: 12px 0 0; font-size: .85rem; color: var(--suave); min-height: 1.3em; }
+.fixo-previa.erro { color: var(--alerta); }
+.fixo-dlg .perigo { color: var(--erro); margin-right: auto; }

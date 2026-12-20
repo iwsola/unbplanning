@@ -51,7 +51,7 @@ function candidatasSugestao(op) {
   const { componentes, semestre, feitas, comps, escolhidas, permitidas, atrasadas = false, temPerfil = false,
     obrigatorias = true, optativas = true, curso = null } = op;
   const naGrade = new Set(Object.keys(escolhidas));
-  const ocupadas = new Set(Object.values(escolhidas).flatMap((t) => t.aulas || []));
+  const ocupadas = new Set([...Object.values(escolhidas).flatMap((t) => t.aulas || []), ...(op.bloqueadas || [])]);
   const coletados = componentes.some((c) => c.requisitos_ok);
   const candidatas = [];
   for (const c of componentes) {
@@ -102,7 +102,7 @@ function gerarSugestoes(op) {
   // Teto otimista: soma dos maiores pesos que ainda cabem na conta, para cortar ramos.
   const pesos = candidatas.map((x) => x.peso);
   const teto = (i, vagas) => { let s = 0; for (let k = i; k < pesos.length && vagas > 0; k++, vagas--) s += pesos[k]; return s; };
-  const ocupadas = new Set(Object.values(op.escolhidas).flatMap((t) => t.aulas || []));
+  const ocupadas = new Set([...Object.values(op.escolhidas).flatMap((t) => t.aulas || []), ...(op.bloqueadas || [])]);
   function busca(i, peso) {
     if (++gastos > passos) return;
     if (escolha.length === maximo || i === candidatas.length) { registrar(peso); return; }
@@ -189,7 +189,7 @@ function renderSugerir(lista) {
   $('titulo-lista').textContent = 'Sugestões para os seus horários';
   const r = sugerir.turnos.size ? gerarSugestoes({
     componentes: estado.dados.componentes, semestre: estado.semestre, feitas: estado.feitas, comps: porCodigo(),
-    escolhidas: estado.escolhidas, permitidas: aulasDosTurnos(sugerir.turnos), atrasadas: estado.atrasadas,
+    escolhidas: estado.escolhidas, bloqueadas: aulasBloqueadas(), permitidas: aulasDosTurnos(sugerir.turnos), atrasadas: estado.atrasadas,
     temPerfil: temPerfil(), curso: cursoParaSugestao(), obrigatorias: sugerir.obrigatorias, optativas: sugerir.optativas, maximo: sugerir.maximo,
   }) : null;
   const naGrade = Object.keys(estado.escolhidas).length;

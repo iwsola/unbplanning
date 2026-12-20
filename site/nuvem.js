@@ -100,6 +100,7 @@ const Nuvem = (() => {
   const dadosDe = (g) => ({
     curso: g.curso, curriculo: g.curriculo, semestre: g.semestre, atrasadas: g.atrasadas,
     extras: g.extras, escolhidas: g.escolhidas, periodo: g.periodo, criadaEm: g.criadaEm,
+    ...(g.compromissos?.length ? { compromissos: g.compromissos } : {}),
     ...(g.ativa ? { ativa: true } : {}), ...(g.frequencia ? { frequencia: g.frequencia } : {}),
   });
 
