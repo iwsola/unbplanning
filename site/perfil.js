@@ -135,16 +135,20 @@ function linhaFeita(c, feitas, cs) {
     eqs.flatMap((x, i) => [i ? (i === eqs.length - 1 ? ' ou ' : ', ') : '',
       el('span', { class: feitas.has(x) ? 'eq-feita' : null, title: nomeDe(x) ? titulo(nomeDe(x)) : null }, x, feitas.has(x) ? icone('ok', 'Você já fez') : null)])) : null;
   const id = `f-${c.codigo}`;
+  const viaHist = marcada ? infoHist?.disciplinas[c.codigo]?.via : null;
+  const notaVia = viaHist?.length ? el('span', { class: 'via-historico' }, ` · cumprida por equivalência com ${viaHist.join(' e ')}, segundo o seu histórico`) : null;
   return el('li', { class: `item-feita${marcada || porEquivalencia ? ' feita' : ''}` },
     el('input', { type: 'checkbox', id, checked: marcada || porEquivalencia, disabled: porEquivalencia,
       onchange: (ev) => marcar(c.codigo, ev.target.checked) }),
     el('label', { for: id },
       el('b', {}, c.codigo), ' ', titulo(c.nome),
-      el('small', {}, [c.ch ? ` · ${c.ch}h` : '', porEquivalencia ? ' · cumprida por equivalência' : ''].join(''), equivalentes)));
+      el('small', {}, [c.ch ? ` · ${c.ch}h` : '', porEquivalencia ? ' · cumprida por equivalência' : ''].join(''), notaVia, equivalentes)));
 }
 
+let infoHist = null;
 function renderFeitas() {
   if (!dados) return;
+  infoHist = carregarInfo();
   const feitas = new Set(perfil.feitas), cs = comps();
   const obrig = dados.componentes.filter((c) => c.tipo === 'obrigatoria');
   const porSem = new Map();
@@ -177,18 +181,49 @@ function renderFeitas() {
   $('aviso-construcao').hidden = dados.componentes.some((c) => c.requisitos_ok);
 
   // Disciplinas marcadas que não estão neste currículo (ex.: de um currículo anterior).
+  // Monitorias e tutorias ficam à parte: não são disciplinas, mas contam carga horária.
   const doCurriculo = new Set(dados.componentes.map((c) => c.codigo));
   const extras = perfil.feitas.filter((c) => !doCurriculo.has(c));
+  const infoDe = (cod) => infoHist?.disciplinas[cod] || null;
+  const nomeExtra = (cod) => dados.outros?.[cod] || infoDe(cod)?.nome || '';
+  const cumpre = (cod) => Object.entries(infoHist?.disciplinas || {}).filter(([, d]) => d.via?.includes(cod)).map(([c]) => c);
+  const atividadeDe = (cod) => infoDe(cod)?.atividade || Historico.tipoAtividade(nomeExtra(cod));
+  const atividades = extras.filter(atividadeDe), outrasExtras = extras.filter((c) => !atividadeDe(c));
+  const chip = (cod) => {
+    const nome = nomeExtra(cod), info = infoDe(cod), atv = atividadeDe(cod);
+    const dica = [atv ? ROTULO_ATIVIDADE[atv] : '', info?.ch ? `${info.ch}h` : '',
+      info?.grupo === 'optativa' ? 'conta como optativa' : '',
+      cumpre(cod).length ? `cumpre ${cumpre(cod).join(' e ')} por equivalência` : ''].filter(Boolean).join(' · ');
+    return el('li', { class: `chip ok${atv ? ' chip-atividade' : ''}` }, el('b', {}, cod), nome ? ` ${titulo(nome)}` : '',
+      dica ? el('small', {}, ` · ${dica}`) : '',
+      el('button', { type: 'button', class: 'x', title: 'Desmarcar', 'aria-label': `Desmarcar ${cod}`, onclick: () => marcar(cod, false) }, '×'));
+  };
+  const somaCh = (cods) => cods.reduce((t, c) => t + (infoDe(c)?.ch || 0), 0);
   const outras = $('outras-feitas');
   outras.replaceChildren();
-  if (extras.length) {
-    outras.append(el('h4', { class: 'subtitulo' }, `Fora deste currículo (${extras.length})`),
+  if (atividades.length) {
+    const ch = somaCh(atividades);
+    outras.append(el('h4', { class: 'subtitulo' }, `Monitorias e tutorias (${atividades.length}${ch ? ` · ${ch}h` : ''})`),
+      el('p', { class: 'suave pequeno' }, 'Não são disciplinas: são atividades. Mesmo assim, a carga horária delas conta como optativa, do mesmo jeito que no histórico do SIGAA.'),
+      el('ul', { class: 'chips-feitas' }, atividades.map(chip)));
+  }
+  if (outrasExtras.length) {
+    const ch = somaCh(outrasExtras);
+    outras.append(el('h4', { class: 'subtitulo' }, `Fora deste currículo (${outrasExtras.length}${ch ? ` · ${ch}h` : ''})`),
       el('p', { class: 'suave pequeno' }, 'Ficam no perfil e contam para pré-requisitos e equivalências.'),
-      el('ul', { class: 'chips-feitas' }, extras.map((cod) => {
-        const nome = dados.outros?.[cod];
-        return el('li', { class: 'chip ok' }, el('b', {}, cod), nome ? ` ${titulo(nome)}` : '',
-          el('button', { type: 'button', class: 'x', title: 'Desmarcar', 'aria-label': `Desmarcar ${cod}`, onclick: () => marcar(cod, false) }, '×'));
-      })));
+      el('ul', { class: 'chips-feitas' }, outrasExtras.map(chip)));
+  }
+
+  // Quadro de carga horária do último histórico importado, como o SIGAA mostra.
+  const quadro = infoHist?.cargaHoraria;
+  $('ch-historico').hidden = !quadro;
+  if (quadro) {
+    const { exigido: e, integralizado: i } = quadro;
+    const partes = [`obrigatórias ${i.obrigatoria}h de ${e.obrigatoria}h`, `optativas ${i.optativa}h de ${e.optativa}h`];
+    if (e.complementar) partes.push(`complementares ${i.complementar}h de ${e.complementar}h`);
+    partes.push(`total ${i.total}h de ${e.total}h`);
+    const data = infoHist.importadoEm ? ` (importado em ${new Date(infoHist.importadoEm).toLocaleDateString('pt-BR')})` : '';
+    $('ch-historico').textContent = `Pelo seu histórico do SIGAA${data}: ${partes.join(' · ')}.`;
   }
 
   // Progresso.
@@ -216,13 +251,18 @@ function renderOptativas(feitas, cs) {
   det.hidden = !opts.length;
   if (!opts.length) return;
   const marcadas = opts.filter((c) => feitas.has(c.codigo));
-  const chFeita = marcadas.reduce((s, c) => s + (c.ch || 0), 0);
+  // Eletivas, monitorias e tutorias de fora do currículo somam nas optativas, como no histórico.
+  const doCurriculo = new Set(dados.componentes.map((c) => c.codigo));
+  const chFora = perfil.feitas.filter((c) => !doCurriculo.has(c) && infoHist?.disciplinas[c]?.grupo === 'optativa')
+    .reduce((s, c) => s + (infoHist.disciplinas[c].ch || 0), 0);
+  const chFeita = marcadas.reduce((s, c) => s + (c.ch || 0), 0) + chFora;
   const minima = curriculoAtual()?.ch_optativa || 0;
   $('contagem-opt').textContent = minima ? `${chFeita}h de ${minima}h` : `${marcadas.length} marcada${marcadas.length === 1 ? '' : 's'}`;
   $('contagem-opt').classList.toggle('completo', !!minima && chFeita >= minima);
   $('meta-opt').textContent = (minima
     ? `O currículo pede pelo menos ${minima}h de optativas. `
-    : '') + `${opts.length} optativas neste currículo.`;
+    : '') + `${opts.length} optativas neste currículo.`
+    + (chFora ? ` A conta inclui ${chFora}h de eletivas, monitorias e tutorias de fora do currículo.` : '');
   if (optAberta) det.open = true;
   const q = normal($('filtro-opt-feitas').value.trim());
   const visiveis = q ? opts.filter((c) => normal(c.codigo).includes(q) || normal(c.nome).includes(q)) : opts;
@@ -271,6 +311,44 @@ function configurarBusca() {
   });
   document.addEventListener('click', (ev) => { if (!input.parentElement.contains(ev.target)) fechar(); });
 }
+
+// Detalhes do histórico importado que ajudam a mostrar o perfil como no SIGAA: carga horária e
+// grupo (obrigatória/optativa) de cada disciplina, monitorias e tutorias, equivalências do
+// currículo e o quadro de carga horária integralizada. Só neste aparelho.
+const CHAVE_INFO = 'grade-unb-historico-info';
+function carregarInfo() {
+  try {
+    const h = JSON.parse(localStorage.getItem(CHAVE_INFO));
+    if (!h || typeof h !== 'object' || typeof h.disciplinas !== 'object') return null;
+    const disciplinas = {};
+    for (const [c, d] of Object.entries(h.disciplinas).slice(0, 400)) {
+      if (!RE_CODIGO.test(c) || !d || typeof d !== 'object') continue;
+      disciplinas[c] = {
+        ch: Number.isInteger(d.ch) && d.ch >= 0 && d.ch < 2000 ? d.ch : null,
+        grupo: ['obrigatoria', 'optativa', 'complementar'].includes(d.grupo) ? d.grupo : null,
+        atividade: ['monitoria', 'tutoria'].includes(d.atividade) ? d.atividade : null,
+        via: Array.isArray(d.via) ? d.via.filter((x) => RE_CODIGO.test(x)).slice(0, 5) : null,
+        nome: typeof d.nome === 'string' ? d.nome.slice(0, 120) : '',
+      };
+    }
+    const num = (x) => (Number.isInteger(x) && x >= 0 && x < 20000 ? x : 0);
+    const linha = (l) => (l && typeof l === 'object' ? { obrigatoria: num(l.obrigatoria), optativa: num(l.optativa), complementar: num(l.complementar), total: num(l.total) } : null);
+    const ch = h.cargaHoraria && typeof h.cargaHoraria === 'object'
+      ? { exigido: linha(h.cargaHoraria.exigido), integralizado: linha(h.cargaHoraria.integralizado) } : null;
+    return { importadoEm: typeof h.importadoEm === 'string' ? h.importadoEm : null, disciplinas, cargaHoraria: ch?.exigido && ch?.integralizado ? ch : null };
+  } catch { return null; }
+}
+function gravarInfo(resumo, cargaHoraria) {
+  const disciplinas = {};
+  for (const d of resumo) {
+    if (d.estado !== 'aprovada' || !RE_CODIGO.test(d.codigo)) continue;
+    disciplinas[d.codigo] = { ch: d.ch ?? null, grupo: d.grupo, atividade: d.atividade, via: d.via || null, nome: d.nome || '' };
+  }
+  try {
+    localStorage.setItem(CHAVE_INFO, JSON.stringify({ importadoEm: new Date().toISOString(), disciplinas, cargaHoraria }));
+  } catch { /* sem espaço */ }
+}
+const ROTULO_ATIVIDADE = { monitoria: 'Monitoria', tutoria: 'Tutoria' };
 
 // ---------- Alertas de risco de desligamento ----------
 // O histórico importado (só código, período e situação) fica neste aparelho, nunca na conta.
@@ -420,7 +498,7 @@ function prepararRevisao(lido) {
   const reprovadas = validas.filter((d) => d.estado === 'reprovada' && !feitasAntes.has(d.codigo));
 
   const achado = curriculoDoHistorico(lido.curriculo);
-  leitura = { achado, registros: lido.registros };
+  leitura = { achado, registros: lido.registros, resumo, cargaHoraria: lido.cargaHoraria };
   const trocar = $('historico-trocar');
   trocar.hidden = !achado || achado.curriculo.id === perfil.curriculo;
   if (!trocar.hidden) {
@@ -442,7 +520,11 @@ function prepararRevisao(lido) {
   const doCurriculo = new Set((dados?.componentes || []).map((c) => c.codigo));
   const detalhe = (d) => {
     const c = cs[d.codigo];
-    return [c ? (c.tipo === 'obrigatoria' ? `obrigatória${c.semestre ? `, ${c.semestre}º sem` : ''}` : 'optativa') : (doCurriculo.has(d.codigo) ? '' : 'fora do currículo atual'),
+    if (d.atividade) {
+      return [`${ROTULO_ATIVIDADE[d.atividade].toLowerCase()}: não é disciplina`, d.ch ? `conta ${d.ch}h como optativa, como no histórico` : '', d.periodo].filter(Boolean).join(' · ');
+    }
+    return [c ? (c.tipo === 'obrigatoria' ? `obrigatória${c.semestre ? `, ${c.semestre}º sem` : ''}` : 'optativa')
+      : (d.grupo === 'optativa' ? `eletiva, conta${d.ch ? ` ${d.ch}h` : ''} como optativa` : 'fora do currículo atual'),
       d.via && !d.periodo ? `cumprida por equivalência com ${d.via.join(' e ')}` : '', d.periodo, d.mencao].filter(Boolean).join(' · ');
   };
   const item = (d, marcado) => {
@@ -453,6 +535,18 @@ function prepararRevisao(lido) {
   };
   const listas = $('historico-listas');
   listas.replaceChildren();
+  // Equivalências do currículo que só o histórico mostra (o site não as conhecia): avisa.
+  const porEquiv = aprovadas.filter((d) => d.via);
+  const nomeCod = (x) => { const r = resumo.find((y) => y.codigo === x); return titulo(cs[x]?.nome || dados?.outros?.[x] || r?.nome || ''); };
+  const caixaEq = $('historico-equivalencias');
+  caixaEq.hidden = !porEquiv.length;
+  caixaEq.replaceChildren();
+  if (porEquiv.length) {
+    caixaEq.append(el('strong', {}, porEquiv.length === 1 ? 'Equivalência do seu currículo encontrada no histórico' : `${porEquiv.length} equivalências do seu currículo encontradas no histórico`),
+      el('p', {}, 'O SIGAA registra estas matérias como cumpridas por equivalência. Elas vão ser marcadas como feitas, mesmo sem aparecerem como cursadas:'),
+      el('ul', {}, porEquiv.map((d) => el('li', {}, el('b', {}, d.codigo), ` ${nomeDe(d)}, cumprida com `,
+        d.via.flatMap((x, i) => [i ? ' e ' : '', el('b', {}, x), nomeCod(x) ? ` ${nomeCod(x)}` : ''])))));
+  }
   if (aprovadas.length) {
     listas.append(el('h4', { class: 'subtitulo' }, `Aprovadas ou aproveitadas (${aprovadas.length})`),
       el('ul', { class: 'lista-feitas' }, aprovadas.map((d) => item(d, true))));
@@ -500,6 +594,7 @@ function salvarHistorico() {
   const troca = achado && !$('historico-trocar').hidden && $('historico-trocar-cb').checked;
   perfil.feitas = [...s].sort();
   if ($('historico-guardar').checked && leitura?.registros) gravarHistorico(leitura.registros);
+  if (leitura?.resumo) gravarInfo(leitura.resumo, leitura.cargaHoraria);
   if (troca) { perfil.curso = achado.curso.id; perfil.curriculo = achado.curriculo.id; }
   salvarPerfil();
   $('historico').close();
@@ -508,7 +603,9 @@ function salvarHistorico() {
   $('historico-texto').value = '';
   const st = $('historico-status');
   st.hidden = !novas.length && !troca;
+  const viaEq = novas.filter((c) => leitura?.resumo?.find((d) => d.codigo === c)?.via);
   st.textContent = [novas.length ? `${novas.length} matéria${novas.length === 1 ? '' : 's'} do histórico marcada${novas.length === 1 ? '' : 's'} como feita${novas.length === 1 ? '' : 's'}.` : '',
+    viaEq.length ? `${viaEq.join(', ')} ${viaEq.length === 1 ? 'entrou' : 'entraram'} por equivalência do seu currículo, segundo o histórico.` : '',
     troca ? `Currículo trocado para ${achado.curriculo.codigo}.` : '', 'Confira a lista abaixo.'].filter(Boolean).join(' ');
   if (troca) { renderCursoResumo(); carregarCurriculo(); } else renderFeitas();
 }

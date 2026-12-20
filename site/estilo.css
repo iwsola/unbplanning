@@ -834,6 +834,12 @@ body > aside.ajuda.completo { width: min(920px, 100vw); }
 .historico-listas .lista-feitas { max-height: 40vh; overflow: auto; }
 .historico-ja { margin: 8px 0; font-size: .9rem; }
 .historico-ja summary { cursor: pointer; }
+.historico-equivalencias { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--chip-alerta-borda); background: var(--chip-alerta); border-radius: var(--raio); font-size: .9rem; }
+.historico-equivalencias p { margin: 4px 0; }
+.historico-equivalencias ul { margin: 4px 0 0; padding-left: 20px; }
+.ch-historico { margin: 4px 0 10px; font-size: .86rem; color: var(--suave); }
+.via-historico { color: var(--ok); }
+.chip-atividade { border-style: dashed; }
 .historico-guardar { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: .86rem; color: var(--suave); }
 .alertas-historico { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--borda); background: var(--cartao); border-radius: var(--raio); }
 .alertas-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
