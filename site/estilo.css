@@ -620,6 +620,9 @@ a.botao-link { display: inline; }
 .optativas-feitas { margin-top: 8px; }
 .filtro-opt-feitas { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); margin-bottom: 8px; }
 .optativas-feitas .lista-feitas { max-height: 420px; overflow: auto; }
+.opt-ja-feitas { border-top: 1px dashed var(--borda); margin: 0 0 10px; }
+.opt-ja-feitas > summary { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--suave); }
+.opt-ja-feitas .contagem { font-size: .85rem; color: var(--ok); font-weight: 600; }
 .equivalencias .suave { font-size: .78rem; }
 .equivalentes .eq-feita { color: var(--ok); font-weight: 600; }
 .em-construcao { color: var(--alerta); font-weight: 600; }
