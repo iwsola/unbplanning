@@ -141,6 +141,7 @@ async function iniciar() {
   $('codigo-horario').addEventListener('input', (ev) => definirCodigo(ev.target.value));
   document.querySelectorAll('input[name="modo-codigo"]').forEach((r) => r.addEventListener('change', () => definirCodigo($('codigo-horario').value)));
   configurarDestaque();
+  configurarChoque();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
@@ -660,9 +661,59 @@ function renderDestaque() {
 
 function alternarTurma(codigo, t) {
   if (estado.escolhidas[codigo]?.turma === t.turma) delete estado.escolhidas[codigo];
-  else estado.escolhidas[codigo] = t;
+  else {
+    // Choque com o que já está na grade: pergunta antes, nunca sobrepõe.
+    const choques = conflitos(t, codigo);
+    if (choques.length) { confirmarSubstituicao(codigo, t, choques); return; }
+    estado.escolhidas[codigo] = t;
+  }
   salvar();
   renderTudo();
+}
+
+// ---------- Confirmação de choque de horário ----------
+let pendenteChoque = null; // {codigo, t, choques}
+function nomeDisciplina(cod) {
+  const n = porCodigo()[cod]?.nome || estado.dados?.outros?.[cod];
+  return n ? `${cod} ${titulo(n)}` : cod;
+}
+
+function confirmarSubstituicao(codigo, t, choques) {
+  pendenteChoque = { codigo, t, choques };
+  $('choque-texto').textContent = `${nomeDisciplina(codigo)}, turma ${t.turma} (${descreverHorario(t.horario)}), `
+    + `não é compatível com o que você já selecionou. Choca com:`;
+  const lista = $('choque-lista');
+  lista.innerHTML = '';
+  for (const cod of choques) {
+    const e = estado.escolhidas[cod];
+    lista.append(el('li', {}, el('b', {}, nomeDisciplina(cod)), ` · turma ${e.turma} · ${descreverHorario(e.horario)}`));
+  }
+  $('choque-substituir').textContent = choques.length > 1 ? `Substituir as ${choques.length}` : 'Substituir';
+  const dlg = $('choque');
+  if (!dlg.open) dlg.showModal();
+  $('choque-cancelar').focus();
+}
+
+function configurarChoque() {
+  const dlg = $('choque');
+  const fechar = () => { pendenteChoque = null; dlg.close(); };
+  $('choque-fechar').addEventListener('click', fechar);
+  $('choque-cancelar').addEventListener('click', fechar);
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) fechar(); });
+  $('choque-substituir').addEventListener('click', () => {
+    const p = pendenteChoque;
+    if (p) {
+      for (const cod of p.choques) delete estado.escolhidas[cod];
+      estado.escolhidas[p.codigo] = p.t;
+      avisar(`${p.codigo} entrou na grade no lugar de ${p.choques.join(', ')}.`);
+      salvar();
+    }
+    fechar();
+  });
+  dlg.addEventListener('close', () => {
+    estado.previa = null;
+    renderTudo();
+  });
 }
 
 function corDe(codigo) {
