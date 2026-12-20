@@ -4,7 +4,7 @@
 const estado = {
   indice: null, curso: null, curriculo: null, dados: null, semestre: null,
   atrasadas: false, extras: [], escolhidas: {}, // escolhidas: {codigo: turma}
-  compromissos: [], // estágio, trabalho...: [{nome, dias, inicio, fim}] (ver comum.js)
+  compromissos: [], // estágio, trabalho...: [{nome, aulas: ["2M1", ...]}] (ver comum.js)
   previa: null, // {codigo, turma} sob o mouse
   aberta: null, // id da grade salva que está sendo editada
   aba: 'obrig', // 'obrig' | 'opt'
@@ -750,7 +750,10 @@ function configurarChoque() {
 }
 
 // ---------- Estágio, trabalho e outros horários fixos ----------
+// A pessoa marca livremente as aulas de cada dia (escala flexível). O "preencher rápido"
+// marca um intervalo igual em vários dias, e depois dá para ajustar célula por célula.
 let editandoFixo = null; // índice em estado.compromissos ou null (novo)
+const fixoAulas = new Set();
 const fixoDias = new Set();
 
 function renderCompromissos() {
@@ -768,11 +771,8 @@ function renderCompromissos() {
   btn.textContent = estado.compromissos.length ? '+ Outro horário fixo' : '+ Horário de estágio ou trabalho';
 }
 
-// Lê o formulário; devolve o compromisso válido ou null.
 function lerFixo() {
-  const c = { nome: $('fixo-nome').value.trim() || 'Estágio', dias: [...fixoDias].sort().join(''),
-    inicio: $('fixo-inicio').value, fim: $('fixo-fim').value };
-  return validarCompromissos([c])[0] || null;
+  return validarCompromissos([{ nome: $('fixo-nome').value.trim() || 'Estágio', aulas: [...fixoAulas] }])[0] || null;
 }
 // Turmas da grade que deixam de caber com este compromisso.
 function turmasAtingidas(c) {
@@ -780,27 +780,50 @@ function turmasAtingidas(c) {
   return Object.entries(estado.escolhidas).filter(([, t]) => t.aulas.some((a) => bloq.has(a))).map(([cod]) => cod);
 }
 
-function renderFixoForm() {
+function renderFixoDias() {
   const caixa = $('fixo-dias');
   caixa.innerHTML = '';
   for (const [d, nome] of Object.entries(DIAS)) {
     caixa.append(el('button', { type: 'button', class: `dia${fixoDias.has(d) ? ' marcado' : ''}`, 'aria-pressed': fixoDias.has(d) ? 'true' : 'false',
-      onclick: () => { if (fixoDias.has(d)) fixoDias.delete(d); else fixoDias.add(d); renderFixoForm(); } }, nome));
+      onclick: () => { if (fixoDias.has(d)) fixoDias.delete(d); else fixoDias.add(d); renderFixoDias(); } }, nome));
   }
+}
+
+// Mini-grade clicável (clique ou arraste para marcar várias). Cabeçalho do dia ou da faixa marca a coluna ou a linha.
+function renderFixoGrade() {
+  const tab = $('fixo-grade');
+  tab.innerHTML = '';
+  const dias = Object.keys(DIAS);
+  const alternarVarias = (chaves) => {
+    const todas = chaves.every((k) => fixoAulas.has(k));
+    chaves.forEach((k) => (todas ? fixoAulas.delete(k) : fixoAulas.add(k)));
+    renderFixoGrade();
+  };
+  tab.append(el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {},
+    el('button', { type: 'button', class: 'cab', title: `Marcar ou desmarcar ${DIAS[d]} inteira`,
+      onclick: () => alternarVarias(AULAS.map(([k]) => d + k)) }, DIAS[d]))))));
+  const corpo = el('tbody');
+  for (const [k, ini, fim] of AULAS) {
+    corpo.append(el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
+      el('th', {}, el('button', { type: 'button', class: 'cab hora-fixo', title: `Marcar ou desmarcar ${ini}–${fim} em todos os dias`,
+        onclick: () => alternarVarias(dias.filter((d) => d !== '7').map((d) => d + k)) }, `${ini}–${fim}`)),
+      dias.map((d) => el('td', {}, el('button', {
+        type: 'button', class: `celula${fixoAulas.has(d + k) ? ' marcada' : ''}`, 'data-aula': d + k,
+        'aria-pressed': fixoAulas.has(d + k) ? 'true' : 'false', 'aria-label': `${DIAS[d]} ${ini}–${fim}`, title: `${DIAS[d]} ${ini}–${fim}`,
+      })))));
+  }
+  tab.append(corpo);
+  renderFixoPrevia();
+}
+
+function renderFixoPrevia() {
   const p = $('fixo-previa');
   p.innerHTML = '';
   p.classList.remove('erro');
-  const ini = $('fixo-inicio').value, fim = $('fixo-fim').value;
-  let msg = null;
-  if (!fixoDias.size) msg = 'Escolha pelo menos um dia.';
-  else if (!ini || !fim) msg = 'Preencha o horário de início e de fim.';
-  else if (ini >= fim) msg = 'O fim tem que ser depois do início.';
-  $('fixo-salvar').disabled = !!msg;
-  if (msg) { p.append(msg); return; }
   const c = lerFixo();
-  const aulas = AULAS.filter(([, i, f]) => i < c.fim && f > c.inicio);
-  if (!aulas.length) { p.append('Esse horário fica fora das aulas da UnB (08:00 às 22:30), então não bloqueia nenhuma turma.'); return; }
-  p.append(`Bloqueia as aulas ${aulas[0][0]} a ${aulas.at(-1)[0]} (${aulas[0][1]}–${aulas.at(-1)[2]}) nesses dias.`);
+  $('fixo-salvar').disabled = !c;
+  if (!c) { p.append('Marque na grade abaixo os horários em que você não pode ter aula.'); return; }
+  p.append(el('b', {}, 'Ocupa: '), descreverCompromisso(c));
   const sai = turmasAtingidas(c);
   if (sai.length) {
     p.classList.add('erro');
@@ -808,17 +831,54 @@ function renderFixoForm() {
   }
 }
 
+// Arrastar: o primeiro toque decide se marca ou desmarca; funciona com mouse e dedo.
+function configurarArrasteFixo() {
+  const tab = $('fixo-grade');
+  let modo = null;
+  const aplicar = (alvo) => {
+    const b = alvo?.closest?.('button.celula');
+    if (!b || !tab.contains(b)) return;
+    const k = b.dataset.aula;
+    if (modo) fixoAulas.add(k); else fixoAulas.delete(k);
+    b.classList.toggle('marcada', modo);
+    b.setAttribute('aria-pressed', modo ? 'true' : 'false');
+    renderFixoPrevia();
+  };
+  tab.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('button.celula');
+    if (!b) return;
+    ev.preventDefault();
+    modo = !fixoAulas.has(b.dataset.aula);
+    aplicar(b);
+  });
+  tab.addEventListener('pointermove', (ev) => { if (modo !== null) aplicar(document.elementFromPoint(ev.clientX, ev.clientY)); });
+  const parar = () => { modo = null; };
+  window.addEventListener('pointerup', parar);
+  window.addEventListener('pointercancel', parar);
+  // Teclado (Enter/Espaço) gera click sem pointerdown.
+  tab.addEventListener('click', (ev) => {
+    if (ev.detail !== 0) return;
+    const b = ev.target.closest('button.celula');
+    if (!b) return;
+    modo = !fixoAulas.has(b.dataset.aula); aplicar(b); modo = null;
+  });
+}
+
 function abrirCompromisso(i = null) {
   editandoFixo = i;
   const c = i == null ? null : estado.compromissos[i];
   $('fixo-titulo').textContent = c ? `Editar ${c.nome}` : 'Estágio ou trabalho';
   $('fixo-nome').value = c ? c.nome : '';
+  fixoAulas.clear();
+  (c ? c.aulas : []).forEach((a) => fixoAulas.add(a));
   fixoDias.clear();
-  [...(c ? c.dias : '23456')].forEach((d) => fixoDias.add(d));
-  $('fixo-inicio').value = c ? c.inicio : '14:00';
-  $('fixo-fim').value = c ? c.fim : '18:00';
+  '23456'.split('').forEach((d) => fixoDias.add(d));
+  $('fixo-inicio').value = '14:00';
+  $('fixo-fim').value = '18:00';
+  $('fixo-rapido').open = !c;
   $('fixo-excluir').hidden = !c;
-  renderFixoForm();
+  renderFixoDias();
+  renderFixoGrade();
   $('compromisso').showModal();
   $('fixo-nome').focus();
 }
@@ -830,8 +890,20 @@ function configurarCompromisso() {
   $('fixo-fechar').addEventListener('click', fechar);
   $('fixo-cancelar').addEventListener('click', fechar);
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) fechar(); });
-  $('fixo-uteis').addEventListener('click', () => { fixoDias.clear(); '23456'.split('').forEach((d) => fixoDias.add(d)); renderFixoForm(); });
-  for (const id of ['fixo-inicio', 'fixo-fim']) $(id).addEventListener('input', renderFixoForm);
+  configurarArrasteFixo();
+  $('fixo-marcar').addEventListener('click', () => {
+    const ini = $('fixo-inicio').value, fim = $('fixo-fim').value;
+    const erro = $('fixo-erro-rapido');
+    erro.textContent = !fixoDias.size ? 'Escolha pelo menos um dia.' : !ini || !fim ? 'Preencha início e fim.'
+      : ini >= fim ? 'O fim tem que ser depois do início.' : '';
+    if (erro.textContent) return;
+    const novas = aulasEntre(fixoDias, ini, fim);
+    if (!novas.length) { erro.textContent = 'Esse horário fica fora das aulas da UnB (08:00 às 22:30).'; return; }
+    novas.forEach((a) => fixoAulas.add(a));
+    renderFixoGrade();
+  });
+  $('fixo-limpar').addEventListener('click', () => { fixoAulas.clear(); renderFixoGrade(); });
+  $('fixo-nome').addEventListener('input', renderFixoPrevia);
   $('fixo-excluir').addEventListener('click', () => {
     if (editandoFixo != null) {
       const [c] = estado.compromissos.splice(editandoFixo, 1);
@@ -842,7 +914,7 @@ function configurarCompromisso() {
   $('fixo-form').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const c = lerFixo();
-    if (!c) { renderFixoForm(); return; }
+    if (!c) { renderFixoPrevia(); return; }
     const sai = turmasAtingidas(c);
     for (const cod of sai) delete estado.escolhidas[cod];
     if (editandoFixo == null) estado.compromissos.push(c); else estado.compromissos[editandoFixo] = c;
@@ -938,7 +1010,7 @@ function assinatura(g) {
   const esc = g.escolhidas || {};
   return JSON.stringify([g.curriculo, Number(g.semestre), !!g.atrasadas, [...(g.extras || [])].sort(),
     Object.keys(esc).sort().map((c) => [c, typeof esc[c] === 'string' ? esc[c] : esc[c]?.turma]),
-    (g.compromissos || []).map((c) => [c.nome, c.dias, c.inicio, c.fim])]);
+    (g.compromissos || []).map((c) => [c.nome, c.aulas.join(' ')])]);
 }
 const gradeAtual = () => ({
   curso: estado.curso, curriculo: estado.curriculo, semestre: estado.semestre, atrasadas: estado.atrasadas,

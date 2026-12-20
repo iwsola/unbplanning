@@ -49,28 +49,49 @@ function descreverHorario(codigo) {
 const limparDocente = (d) => (d || '').replace(/\s*\(\d+h\)/g, ',').replace(/,\s*$/, '').replace(/,(?=\S)/g, ', ');
 
 // ---------- Compromissos fixos (estágio, trabalho...) ----------
-// {nome, dias: "23456", inicio: "14:00", fim: "18:00"}. As aulas ocupadas saem do horário:
-// toda aula que tem algum pedaço dentro do intervalo fica bloqueada.
+// {nome, aulas: ["2M1", "2M2", "4T2", ...]}: a pessoa marca livremente os horários de cada
+// dia (escala flexível), no mesmo formato de aula das turmas.
 const LIMITE_COMPROMISSOS = 8;
-const RE_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const RE_AULA = /^[2-7](M[1-5]|T[1-6]|N[1-4])$/;
+const ORDEM_AULA = Object.fromEntries(AULAS.map(([k], i) => [k, i]));
+const ordenarAulas = (l) => [...l].sort((a, b) => a[0] - b[0] || ORDEM_AULA[a.slice(1)] - ORDEM_AULA[b.slice(1)]);
 function validarCompromissos(lista) {
   if (!Array.isArray(lista)) return [];
   const res = [];
   for (const c of lista.slice(0, LIMITE_COMPROMISSOS)) {
-    if (!c || typeof c !== 'object') continue;
+    if (!c || typeof c !== 'object' || !Array.isArray(c.aulas)) continue;
     const nome = typeof c.nome === 'string' ? c.nome.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 30) : '';
-    const dias = typeof c.dias === 'string' ? [...new Set(c.dias)].filter((d) => /^[2-7]$/.test(d)).sort().join('') : '';
-    if (!dias || !RE_HHMM.test(c.inicio) || !RE_HHMM.test(c.fim) || c.inicio >= c.fim) continue;
-    res.push({ nome: nome || 'Compromisso', dias, inicio: c.inicio, fim: c.fim });
+    const aulas = ordenarAulas(new Set(c.aulas.filter((a) => typeof a === 'string' && RE_AULA.test(a))));
+    if (!aulas.length) continue;
+    res.push({ nome: nome || 'Compromisso', aulas });
   }
   return res;
 }
-const aulasDoCompromisso = (c) => [...c.dias].flatMap((d) => AULAS.filter(([, i, f]) => i < c.fim && f > c.inicio).map(([k]) => d + k));
+const aulasDoCompromisso = (c) => c.aulas;
+// Aulas que têm algum pedaço entre inicio e fim ("HH:MM"), nos dias dados.
+const aulasEntre = (dias, inicio, fim) => [...dias].flatMap((d) => AULAS.filter(([, i, f]) => i < fim && f > inicio).map(([k]) => d + k));
+// "Seg a Sex 12:55–17:50" ou "Seg 08:00–11:50 · Qua e Sex 14:00–17:50"
 function descreverCompromisso(c) {
-  const dias = [...c.dias].map((d) => DIAS[d]);
-  const seguidos = dias.length > 2 && [...c.dias].every((d, i, a) => i === 0 || Number(d) === Number(a[i - 1]) + 1);
-  const txt = seguidos ? `${dias[0]} a ${dias.at(-1)}` : dias.length > 1 ? dias.slice(0, -1).join(', ') + ' e ' + dias.at(-1) : dias[0];
-  return `${txt} ${c.inicio}–${c.fim}`;
+  const porDia = {};
+  for (const a of c.aulas) (porDia[a[0]] ||= []).push(ORDEM_AULA[a.slice(1)]);
+  const faixas = {}; // texto das faixas do dia -> dias
+  for (const [d, idx] of Object.entries(porDia)) {
+    idx.sort((x, y) => x - y);
+    const partes = [];
+    for (let i = 0; i < idx.length; i++) {
+      let j = i;
+      while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
+      partes.push(`${AULAS[idx[i]][1]}–${AULAS[idx[j]][2]}`);
+      i = j;
+    }
+    (faixas[partes.join(', ')] ||= []).push(d);
+  }
+  const nomeDias = (ds) => {
+    const n = ds.map((d) => DIAS[d]);
+    if (n.length > 2 && ds.every((d, i) => i === 0 || Number(d) === Number(ds[i - 1]) + 1)) return `${n[0]} a ${n.at(-1)}`;
+    return n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n.at(-1) : n[0];
+  };
+  return Object.entries(faixas).sort((a, b) => a[1][0] - b[1][0]).map(([f, ds]) => `${nomeDias(ds)} ${f}`).join(' · ');
 }
 
 const CHAVE = 'grade-unb';
@@ -178,7 +199,7 @@ function linkDaGrade(g) {
   const v = validarGrade(g);
   if (!v) return null;
   const json = JSON.stringify({ v: 1, n: v.nome, c: v.curso, r: v.curriculo, s: v.semestre, a: v.atrasadas ? 1 : 0, x: v.extras, e: v.escolhidas, p: v.periodo,
-    ...(v.compromissos ? { h: v.compromissos.map((c) => [c.nome, c.dias, c.inicio, c.fim]) } : {}) });
+    ...(v.compromissos ? { h: v.compromissos.map((c) => [c.nome, c.aulas.join(' ')]) } : {}) });
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -195,7 +216,7 @@ function lerGradeDoLink(hash = location.hash) {
     const o = JSON.parse(json);
     if (!o || o.v !== 1) return null;
     return validarGrade({ nome: o.n, curso: o.c, curriculo: o.r, semestre: o.s, atrasadas: o.a === 1, extras: o.x, escolhidas: o.e, periodo: o.p,
-      compromissos: Array.isArray(o.h) ? o.h.map((x) => (Array.isArray(x) ? { nome: x[0], dias: x[1], inicio: x[2], fim: x[3] } : null)) : [] });
+      compromissos: Array.isArray(o.h) ? o.h.map((x) => (Array.isArray(x) && typeof x[1] === 'string' ? { nome: x[0], aulas: x[1].split(' ') } : null)) : [] });
   } catch { return null; }
 }
 // ---------- Grade ativa (só com login) ----------

@@ -154,20 +154,26 @@
         <span id="fixo-titulo" class="passo">Estágio ou trabalho</span>
         <button id="fixo-fechar" class="x" type="button" aria-label="Fechar">×</button>
       </div>
-      <p class="suave fixo-intro">Reserve o horário em que você não pode ter aula. As turmas que caem nele ficam bloqueadas na grade.</p>
+      <p class="suave fixo-intro">Marque os horários em que você não pode ter aula. As turmas que caem neles ficam bloqueadas na grade.</p>
       <label class="fixo-campo">Nome
         <input id="fixo-nome" type="text" maxlength="30" placeholder="Ex.: Estágio" autocomplete="off" list="fixo-nomes">
         <datalist id="fixo-nomes"><option value="Estágio"><option value="Trabalho"><option value="Monitoria"><option value="Iniciação científica"><option value="Curso de idiomas"></datalist>
       </label>
-      <fieldset class="fixo-dias">
-        <legend>Dias</legend>
-        <div id="fixo-dias" class="dias-botoes"></div>
-        <button id="fixo-uteis" type="button" class="link-botao">Seg a Sex</button>
-      </fieldset>
-      <div class="fixo-horas">
-        <label class="fixo-campo">Das <input id="fixo-inicio" type="time" step="300" required></label>
-        <label class="fixo-campo">às <input id="fixo-fim" type="time" step="300" required></label>
+      <details id="fixo-rapido" class="fixo-rapido">
+        <summary>Preencher rápido: mesmo horário em vários dias</summary>
+        <div id="fixo-dias" class="dias-botoes" role="group" aria-label="Dias"></div>
+        <div class="fixo-horas">
+          <label class="fixo-campo">Das <input id="fixo-inicio" type="time" step="300"></label>
+          <label class="fixo-campo">às <input id="fixo-fim" type="time" step="300"></label>
+          <button id="fixo-marcar" class="botao-secundario" type="button">Marcar na grade</button>
+        </div>
+        <p id="fixo-erro-rapido" class="fixo-erro" role="alert"></p>
+      </details>
+      <div class="fixo-grade-topo">
+        <span class="suave">Clique ou arraste para marcar. Cada dia pode ter um horário diferente.</span>
+        <button id="fixo-limpar" type="button" class="link-botao">Limpar</button>
       </div>
+      <div class="fixo-grade-rolagem"><table id="fixo-grade" class="mini-grade fixo-grade"></table></div>
       <p id="fixo-previa" class="fixo-previa" role="status"></p>
       <div class="destaque-acoes">
         <button id="fixo-excluir" class="botao-secundario perigo" type="button" hidden>Excluir</button>
