@@ -4,6 +4,7 @@
 const estado = {
   indice: null, curso: null, curriculo: null, dados: null, semestre: null,
   atrasadas: false, extras: [], escolhidas: {}, // escolhidas: {codigo: turma}
+  compromissos: [], // estágio, trabalho...: [{nome, aulas: ["2M1", ...]}] (ver comum.js)
   previa: null, // {codigo, turma} sob o mouse
   aberta: null, // id da grade salva que está sendo editada
   aba: 'obrig', // 'obrig' | 'opt'
@@ -39,8 +40,8 @@ const porCodigo = () => Object.fromEntries((estado.dados?.componentes || []).map
 const turmasEscolhidas = () => Object.fromEntries(Object.entries(estado.escolhidas).map(([c, t]) => [c, t.turma]));
 
 function salvar() {
-  const { curso, curriculo, semestre, atrasadas, extras, aberta } = estado;
-  gravarSalvo({ curso, curriculo, semestre, atrasadas, extras, escolhidas: turmasEscolhidas(), aberta });
+  const { curso, curriculo, semestre, atrasadas, extras, aberta, compromissos } = estado;
+  gravarSalvo({ curso, curriculo, semestre, atrasadas, extras, escolhidas: turmasEscolhidas(), compromissos, aberta });
   renderSalvamento();
 }
 
@@ -53,6 +54,12 @@ function conflitos(turma, codigoProprio) {
     if (t.aulas.some((a) => minhas.has(a))) res.push(cod);
   }
   return res;
+}
+// Compromissos fixos (estágio, trabalho) que a turma atravessa.
+const aulasBloqueadas = () => estado.compromissos.flatMap(aulasDoCompromisso);
+function compromissosEm(turma) {
+  const minhas = new Set(turma.aulas || []);
+  return estado.compromissos.filter((c) => aulasDoCompromisso(c).some((a) => minhas.has(a)));
 }
 
 // ---------- Expressão de requisitos (analisarExpressao fica em comum.js) ----------
@@ -142,6 +149,7 @@ async function iniciar() {
   document.querySelectorAll('input[name="modo-codigo"]').forEach((r) => r.addEventListener('change', () => definirCodigo($('codigo-horario').value)));
   configurarDestaque();
   configurarChoque();
+  configurarCompromisso();
   configurarAtalhoGrade();
   $('salvar-grade').addEventListener('click', () => salvarGrade(false));
   $('salvar-nova').addEventListener('click', () => salvarGrade(true));
@@ -181,6 +189,7 @@ async function escolherCurriculo(id, salvo = null) {
     estado.semestre = Math.min(salvo.semestre || 1, n || 1);
     estado.atrasadas = !!salvo.atrasadas;
     estado.extras = (salvo.extras || []).filter((c) => comps[c]);
+    estado.compromissos = validarCompromissos(salvo.compromissos);
     // Usa a turma dos dados atuais (horário e vagas podem ter sido atualizados).
     const pares = Object.entries(salvo.escolhidas || {})
       .map(([c, t]) => [c, comps[c]?.turmas.find((x) => x.turma === (typeof t === 'string' ? t : t?.turma))]);
@@ -347,7 +356,7 @@ function cartao(c, removivel = false) {
   const ordem = filtrando ? [...c.turmas].sort((a, b) => turmaNoHorario(b, c.codigo) - turmaNoHorario(a, c.codigo)) : c.turmas;
   for (const t of ordem) {
     const ativa = escolhida && escolhida.turma === t.turma;
-    const choques = ativa ? [] : conflitos(t, c.codigo);
+    const choques = ativa ? [] : [...conflitos(t, c.codigo), ...compromissosEm(t).map((x) => x.nome)];
     const fora = !ativa && filtrando && !turmaNoHorario(t, c.codigo);
     const vagas = t.vagas != null ? `${Math.max(0, t.vagas - (t.ocupadas || 0))} vagas livres de ${t.vagas}` : '';
     turmas.append(el('li', {
@@ -480,7 +489,7 @@ function turmaNoHorario(t, codigo) {
     const { slots, modo } = estado.codigo;
     if (modo === 'dentro' ? !t.aulas.every((a) => slots.has(a)) : !t.aulas.some((a) => slots.has(a))) return false;
   }
-  if (estado.soCabem && conflitos(t, codigo).length) return false;
+  if (estado.soCabem && (conflitos(t, codigo).length || compromissosEm(t).length)) return false;
   return true;
 }
 
@@ -662,6 +671,9 @@ function renderDestaque() {
 function alternarTurma(codigo, t) {
   if (estado.escolhidas[codigo]?.turma === t.turma) delete estado.escolhidas[codigo];
   else {
+    // Choque com estágio/trabalho: não entra (o compromisso não é substituído por uma turma).
+    const fixos = compromissosEm(t);
+    if (fixos.length) { avisarCompromisso(codigo, t, fixos); return; }
     // Choque com o que já está na grade: pergunta antes, nunca sobrepõe.
     const choques = conflitos(t, codigo);
     if (choques.length) { confirmarSubstituicao(codigo, t, choques); return; }
@@ -678,8 +690,29 @@ function nomeDisciplina(cod) {
   return n ? `${cod} ${titulo(n)}` : cod;
 }
 
+function modoChoque(substituir) {
+  $('choque-pergunta').hidden = !substituir;
+  $('choque-substituir').hidden = !substituir;
+  $('choque-dica').hidden = substituir;
+  $('choque-cancelar').textContent = substituir ? 'Cancelar' : 'Entendi';
+}
+
+function avisarCompromisso(codigo, t, fixos) {
+  pendenteChoque = null;
+  modoChoque(false);
+  $('choque-texto').textContent = `${nomeDisciplina(codigo)}, turma ${t.turma} (${descreverHorario(t.horario)}), `
+    + `cai no horário que você reservou para:`;
+  const lista = $('choque-lista');
+  lista.innerHTML = '';
+  for (const c of fixos) lista.append(el('li', {}, el('b', {}, c.nome), ` · ${descreverCompromisso(c)}`));
+  const dlg = $('choque');
+  if (!dlg.open) dlg.showModal();
+  $('choque-cancelar').focus();
+}
+
 function confirmarSubstituicao(codigo, t, choques) {
   pendenteChoque = { codigo, t, choques };
+  modoChoque(true);
   $('choque-texto').textContent = `${nomeDisciplina(codigo)}, turma ${t.turma} (${descreverHorario(t.horario)}), `
     + `não é compatível com o que você já selecionou. Choca com:`;
   const lista = $('choque-lista');
@@ -716,6 +749,181 @@ function configurarChoque() {
   });
 }
 
+// ---------- Estágio, trabalho e outros horários fixos ----------
+// A pessoa marca livremente as aulas de cada dia (escala flexível). O "preencher rápido"
+// marca um intervalo igual em vários dias, e depois dá para ajustar célula por célula.
+let editandoFixo = null; // índice em estado.compromissos ou null (novo)
+const fixoAulas = new Set();
+const fixoDias = new Set();
+
+function renderCompromissos() {
+  const ul = $('lista-fixos');
+  ul.innerHTML = '';
+  estado.compromissos.forEach((c, i) => ul.append(el('li', { class: 'fixo-item' },
+    el('span', { class: 'bolinha fixo' }),
+    el('button', { type: 'button', class: 'link-botao fixo-editar', title: 'Editar horário', onclick: () => abrirCompromisso(i) },
+      el('b', {}, c.nome), ` · ${descreverCompromisso(c)}`),
+    el('button', { class: 'x', type: 'button', title: `Tirar ${c.nome}`, 'aria-label': `Tirar ${c.nome}`, onclick: () => {
+      estado.compromissos.splice(i, 1); salvar(); renderTudo(); avisar(`${c.nome} saiu da grade.`);
+    } }, '×'))));
+  const btn = $('add-fixo');
+  btn.hidden = estado.compromissos.length >= LIMITE_COMPROMISSOS;
+  btn.textContent = estado.compromissos.length ? '+ Outro horário fixo' : '+ Horário de estágio ou trabalho';
+}
+
+function lerFixo() {
+  return validarCompromissos([{ nome: $('fixo-nome').value.trim() || 'Estágio', aulas: [...fixoAulas] }])[0] || null;
+}
+// Turmas da grade que deixam de caber com este compromisso.
+function turmasAtingidas(c) {
+  const bloq = new Set(aulasDoCompromisso(c));
+  return Object.entries(estado.escolhidas).filter(([, t]) => t.aulas.some((a) => bloq.has(a))).map(([cod]) => cod);
+}
+
+function renderFixoDias() {
+  const caixa = $('fixo-dias');
+  caixa.innerHTML = '';
+  for (const [d, nome] of Object.entries(DIAS)) {
+    caixa.append(el('button', { type: 'button', class: `dia${fixoDias.has(d) ? ' marcado' : ''}`, 'aria-pressed': fixoDias.has(d) ? 'true' : 'false',
+      onclick: () => { if (fixoDias.has(d)) fixoDias.delete(d); else fixoDias.add(d); renderFixoDias(); } }, nome));
+  }
+}
+
+// Mini-grade clicável (clique ou arraste para marcar várias). Cabeçalho do dia ou da faixa marca a coluna ou a linha.
+function renderFixoGrade() {
+  const tab = $('fixo-grade');
+  tab.innerHTML = '';
+  const dias = Object.keys(DIAS);
+  const alternarVarias = (chaves) => {
+    const todas = chaves.every((k) => fixoAulas.has(k));
+    chaves.forEach((k) => (todas ? fixoAulas.delete(k) : fixoAulas.add(k)));
+    renderFixoGrade();
+  };
+  tab.append(el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {},
+    el('button', { type: 'button', class: 'cab', title: `Marcar ou desmarcar ${DIAS[d]} inteira`,
+      onclick: () => alternarVarias(AULAS.map(([k]) => d + k)) }, DIAS[d]))))));
+  const corpo = el('tbody');
+  for (const [k, ini, fim] of AULAS) {
+    corpo.append(el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
+      el('th', {}, el('button', { type: 'button', class: 'cab hora-fixo', title: `Marcar ou desmarcar ${ini}–${fim} em todos os dias`,
+        onclick: () => alternarVarias(dias.filter((d) => d !== '7').map((d) => d + k)) }, `${ini}–${fim}`)),
+      dias.map((d) => el('td', {}, el('button', {
+        type: 'button', class: `celula${fixoAulas.has(d + k) ? ' marcada' : ''}`, 'data-aula': d + k,
+        'aria-pressed': fixoAulas.has(d + k) ? 'true' : 'false', 'aria-label': `${DIAS[d]} ${ini}–${fim}`, title: `${DIAS[d]} ${ini}–${fim}`,
+      })))));
+  }
+  tab.append(corpo);
+  renderFixoPrevia();
+}
+
+function renderFixoPrevia() {
+  const p = $('fixo-previa');
+  p.innerHTML = '';
+  p.classList.remove('erro');
+  const c = lerFixo();
+  $('fixo-salvar').disabled = !c;
+  if (!c) { p.append('Marque na grade abaixo os horários em que você não pode ter aula.'); return; }
+  p.append(el('b', {}, 'Ocupa: '), descreverCompromisso(c));
+  const sai = turmasAtingidas(c);
+  if (sai.length) {
+    p.classList.add('erro');
+    p.append(el('br'), `Ao salvar, sai${sai.length > 1 ? 'em' : ''} da grade: ${sai.map(nomeDisciplina).join(', ')}.`);
+  }
+}
+
+// Arrastar: o primeiro toque decide se marca ou desmarca; funciona com mouse e dedo.
+function configurarArrasteFixo() {
+  const tab = $('fixo-grade');
+  let modo = null;
+  const aplicar = (alvo) => {
+    const b = alvo?.closest?.('button.celula');
+    if (!b || !tab.contains(b)) return;
+    const k = b.dataset.aula;
+    if (modo) fixoAulas.add(k); else fixoAulas.delete(k);
+    b.classList.toggle('marcada', modo);
+    b.setAttribute('aria-pressed', modo ? 'true' : 'false');
+    renderFixoPrevia();
+  };
+  tab.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('button.celula');
+    if (!b) return;
+    ev.preventDefault();
+    modo = !fixoAulas.has(b.dataset.aula);
+    aplicar(b);
+  });
+  tab.addEventListener('pointermove', (ev) => { if (modo !== null) aplicar(document.elementFromPoint(ev.clientX, ev.clientY)); });
+  const parar = () => { modo = null; };
+  window.addEventListener('pointerup', parar);
+  window.addEventListener('pointercancel', parar);
+  // Teclado (Enter/Espaço) gera click sem pointerdown.
+  tab.addEventListener('click', (ev) => {
+    if (ev.detail !== 0) return;
+    const b = ev.target.closest('button.celula');
+    if (!b) return;
+    modo = !fixoAulas.has(b.dataset.aula); aplicar(b); modo = null;
+  });
+}
+
+function abrirCompromisso(i = null) {
+  editandoFixo = i;
+  const c = i == null ? null : estado.compromissos[i];
+  $('fixo-titulo').textContent = c ? `Editar ${c.nome}` : 'Estágio ou trabalho';
+  $('fixo-nome').value = c ? c.nome : '';
+  fixoAulas.clear();
+  (c ? c.aulas : []).forEach((a) => fixoAulas.add(a));
+  fixoDias.clear();
+  '23456'.split('').forEach((d) => fixoDias.add(d));
+  $('fixo-inicio').value = '14:00';
+  $('fixo-fim').value = '18:00';
+  $('fixo-rapido').open = !c;
+  $('fixo-excluir').hidden = !c;
+  renderFixoDias();
+  renderFixoGrade();
+  $('compromisso').showModal();
+  $('fixo-nome').focus();
+}
+
+function configurarCompromisso() {
+  const dlg = $('compromisso');
+  const fechar = () => dlg.close();
+  $('add-fixo').addEventListener('click', () => abrirCompromisso(null));
+  $('fixo-fechar').addEventListener('click', fechar);
+  $('fixo-cancelar').addEventListener('click', fechar);
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) fechar(); });
+  configurarArrasteFixo();
+  $('fixo-marcar').addEventListener('click', () => {
+    const ini = $('fixo-inicio').value, fim = $('fixo-fim').value;
+    const erro = $('fixo-erro-rapido');
+    erro.textContent = !fixoDias.size ? 'Escolha pelo menos um dia.' : !ini || !fim ? 'Preencha início e fim.'
+      : ini >= fim ? 'O fim tem que ser depois do início.' : '';
+    if (erro.textContent) return;
+    const novas = aulasEntre(fixoDias, ini, fim);
+    if (!novas.length) { erro.textContent = 'Esse horário fica fora das aulas da UnB (08:00 às 22:30).'; return; }
+    novas.forEach((a) => fixoAulas.add(a));
+    renderFixoGrade();
+  });
+  $('fixo-limpar').addEventListener('click', () => { fixoAulas.clear(); renderFixoGrade(); });
+  $('fixo-nome').addEventListener('input', renderFixoPrevia);
+  $('fixo-excluir').addEventListener('click', () => {
+    if (editandoFixo != null) {
+      const [c] = estado.compromissos.splice(editandoFixo, 1);
+      salvar(); renderTudo(); avisar(`${c.nome} saiu da grade.`);
+    }
+    fechar();
+  });
+  $('fixo-form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const c = lerFixo();
+    if (!c) { renderFixoPrevia(); return; }
+    const sai = turmasAtingidas(c);
+    for (const cod of sai) delete estado.escolhidas[cod];
+    if (editandoFixo == null) estado.compromissos.push(c); else estado.compromissos[editandoFixo] = c;
+    salvar(); renderTudo();
+    avisar(`${c.nome} na grade: ${descreverCompromisso(c)}.${sai.length ? ` Saiu: ${sai.join(', ')}.` : ''}`);
+    fechar();
+  });
+}
+
 function corDe(codigo) {
   const cods = Object.keys(estado.escolhidas).sort();
   let i = cods.indexOf(codigo);
@@ -732,6 +940,8 @@ function renderGrade() {
   const p = estado.previa;
   if (p && estado.escolhidas[p.codigo]?.turma !== p.turma.turma) marcar(p.codigo, p.turma, true);
   for (const x of estado.previaSugestao || []) if (!estado.escolhidas[x.c.codigo]) marcar(x.c.codigo, x.turma, true);
+  // Compromissos fixos entram primeiro na célula.
+  estado.compromissos.forEach((c, i) => aulasDoCompromisso(c).forEach((a) => (ocupacao[a] ||= []).unshift({ fixo: c, i })));
 
   const usados = Object.keys(ocupacao);
   const temSab = usados.some((a) => a[0] === '7');
@@ -753,7 +963,10 @@ function renderGrade() {
         });
         const choque = itens.length > 1;
         return el('td', { class: choque ? 'choque' : null },
-          itens.map(({ codigo, t, previa }) => el('div', {
+          itens.map(({ codigo, t, previa, fixo, i }) => fixo ? el('button', {
+            type: 'button', class: 'bloco fixo', title: `${fixo.nome} · ${descreverCompromisso(fixo)} (clique para editar)`,
+            onclick: () => abrirCompromisso(i),
+          }, fixo.nome) : el('div', {
             class: `bloco${previa ? ' previa' : ''}`, style: `--cor:${corDe(codigo)}`,
             title: `${codigo} ${comps[codigo]?.nome || ''} · Turma ${t.turma} · ${t.local || ''}`,
           }, codigo)));
@@ -785,6 +998,7 @@ function renderGrade() {
     : 'Escolha turmas para montar a grade';
   $('resumo').classList.toggle('alerta', choques > 0 || semReq > 0);
   $('limpar').hidden = !cods.length;
+  renderCompromissos();
   $('ir-grade').textContent = cods.length ? `Ver minha grade (${cods.length})` : 'Ver minha grade';
   renderSalvamento();
 }
@@ -795,11 +1009,12 @@ const gradeAberta = () => listarGrades().find((g) => g.id === estado.aberta) || 
 function assinatura(g) {
   const esc = g.escolhidas || {};
   return JSON.stringify([g.curriculo, Number(g.semestre), !!g.atrasadas, [...(g.extras || [])].sort(),
-    Object.keys(esc).sort().map((c) => [c, typeof esc[c] === 'string' ? esc[c] : esc[c]?.turma])]);
+    Object.keys(esc).sort().map((c) => [c, typeof esc[c] === 'string' ? esc[c] : esc[c]?.turma]),
+    (g.compromissos || []).map((c) => [c.nome, c.aulas.join(' ')])]);
 }
 const gradeAtual = () => ({
   curso: estado.curso, curriculo: estado.curriculo, semestre: estado.semestre, atrasadas: estado.atrasadas,
-  extras: [...estado.extras], escolhidas: turmasEscolhidas(),
+  extras: [...estado.extras], escolhidas: turmasEscolhidas(), compromissos: structuredClone(estado.compromissos),
 });
 
 let avisoTimer = null;
@@ -936,7 +1151,7 @@ function exportarGrade(formato = 'png') {
   const comps = porCodigo();
   const cods = Object.keys(estado.escolhidas).sort();
   if (!cods.length) { avisar(`Escolha pelo menos uma turma antes de baixar ${formato === 'pdf' ? 'o PDF' : 'a imagem'}.`, true); return; }
-  const usados = cods.flatMap((c) => estado.escolhidas[c].aulas);
+  const usados = [...cods.flatMap((c) => estado.escolhidas[c].aulas), ...aulasBloqueadas()];
   const dias = Object.keys(DIAS).filter((d) => d !== '7' || usados.some((a) => a[0] === '7'));
   // Só as faixas do dia que têm aula (com uma linha de folga), para a imagem não ficar enorme.
   const idx = usados.map((a) => AULAS.findIndex(([k]) => k === a.slice(1))).filter((i) => i >= 0);
@@ -967,6 +1182,9 @@ function exportarGrade(formato = 'png') {
       l2: quebrar([descreverHorario(t.horario), t.local, titulo(limparDocente(t.docente))].filter(Boolean).join(' · '), fonte(400, 15)),
     };
   });
+  for (const f of estado.compromissos) {
+    legenda.push({ fixo: true, cor: '#6b7280', l1: quebrar(f.nome, fonte(600, 17)), l2: quebrar(descreverCompromisso(f), fonte(400, 15)) });
+  }
   const altLegenda = legenda.reduce((s, x) => s + x.l1.length * 22 + x.l2.length * 20 + 12, 0);
   const topoTabela = M + 110;
   const altTabela = altLinha * (linhas.length + 1);
@@ -1019,6 +1237,26 @@ function exportarGrade(formato = 'png') {
   const ocup = {};
   for (const c of cods) for (const a of estado.escolhidas[c].aulas) (ocup[a] ||= []).push(c);
   const retangulo = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  // Estágio/trabalho: blocos cinza com o nome (nenhuma turma cai neles).
+  for (const f of estado.compromissos) {
+    const meus = new Set(aulasDoCompromisso(f));
+    dias.forEach((d, i) => {
+      let r = 0;
+      while (r < linhas.length) {
+        if (!meus.has(d + linhas[r][0])) { r++; continue; }
+        let r2 = r;
+        while (r2 + 1 < linhas.length && meus.has(d + linhas[r2 + 1][0])) r2++;
+        const x = M + colHora + colDia * i + 3, y = topoTabela + altLinha * (r + 1) + 3;
+        const w = colDia - 6, h = altLinha * (r2 - r + 1) - 6;
+        ctx.fillStyle = '#e5e7eb'; retangulo(x, y, w, h, 6);
+        ctx.fillStyle = '#374151'; ctx.textAlign = 'center'; ctx.font = fonte(600, 14);
+        let nome = f.nome;
+        while (nome.length > 3 && ctx.measureText(nome).width > w - 10) nome = nome.slice(0, -2);
+        ctx.fillText(nome === f.nome ? nome : `${nome}…`, x + w / 2, y + h / 2);
+        r = r2 + 1;
+      }
+    });
+  }
   for (const c of cods) {
     const meus = new Set(estado.escolhidas[c].aulas);
     dias.forEach((d, i) => {
