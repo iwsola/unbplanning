@@ -443,7 +443,7 @@ function prepararRevisao(lido) {
   const detalhe = (d) => {
     const c = cs[d.codigo];
     return [c ? (c.tipo === 'obrigatoria' ? `obrigatória${c.semestre ? `, ${c.semestre}º sem` : ''}` : 'optativa') : (doCurriculo.has(d.codigo) ? '' : 'fora do currículo atual'),
-      d.periodo, d.mencao].filter(Boolean).join(' · ');
+      d.via && !d.periodo ? `cumprida por equivalência com ${d.via.join(' e ')}` : '', d.periodo, d.mencao].filter(Boolean).join(' · ');
   };
   const item = (d, marcado) => {
     const id = `h-${d.codigo}`;
