@@ -483,14 +483,17 @@ function gradeSemanal(lista, cores) {
   const dias = Object.keys(DIAS).filter((d) => d !== '7' || usados.some((a) => a[0] === '7'));
   const idx = usados.map((a) => AULAS.findIndex(([k]) => k === a.slice(1))).filter((i) => i >= 0);
   const linhas = idx.length ? AULAS.slice(Math.min(...idx), Math.max(...idx) + 1) : [];
+  const turmaDe = Object.fromEntries(lista.map((r) => [r.codigo, r.turma.turma]));
   return el('div', { class: 'grade-rolagem' }, el('table', { class: 'grade' },
     el('thead', {}, el('tr', {}, el('th', {}, ''), dias.map((d) => el('th', {}, DIAS[d])))),
     el('tbody', {}, linhas.map(([k, ini, fim]) => el('tr', { class: k === 'T1' || k === 'N1' ? 'quebra' : null },
       rotuloHora(k, ini, fim),
       dias.map((d) => {
         const itens = ocup[`${d}${k}`] || [];
+        const junta = juntarBloco(ocup, d, k, linhas.map(([x]) => x), (c) => c);
         return el('td', { class: itens.length > 1 ? 'choque' : null },
-          itens.map((c) => el('div', { class: 'bloco', style: `--cor:${cores[c]}` }, c)));
+          itens.map((c) => el('div', { class: `bloco${junta.classe}`, title: c, style: `--cor:${cores[c]}` },
+            junta.ordem === 0 ? c : junta.ordem === 1 ? `T${turmaDe[c]}` : '\u00a0')));
       }))))));
 }
 

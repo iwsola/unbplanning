@@ -662,7 +662,7 @@ async function iniciar() {
     $('perfil-titulo').textContent = 'O que você já fez?';
     $('perfil-intro').textContent = 'Marque as matérias em que você já foi aprovado. Isso fica no seu perfil e serve para conferir os pré-requisitos. Dá para mudar depois em “Meu perfil”.';
   }
-  $('continuar').textContent = inicio ? 'Continuar para a grade →' : 'Montar minha grade →';
+  $('continuar').textContent = inicio ? 'Continuar para a grade' : 'Montar minha grade';
   $('filtro').addEventListener('input', renderCursos);
   $('curriculo').addEventListener('change', (ev) => {
     perfil.curriculo = Number(ev.target.value);

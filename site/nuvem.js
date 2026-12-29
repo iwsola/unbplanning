@@ -317,7 +317,7 @@ const Nuvem = (() => {
       caixa.replaceChildren();
       window.google.accounts.id.renderButton(caixa, {
         type: 'standard', theme: tema, size: 'large', text: 'signin_with',
-        shape: 'pill', logo_alignment: 'left', locale: 'pt-BR', width: largura,
+        shape: 'rectangular', logo_alignment: 'left', locale: 'pt-BR', width: largura,
       });
       // O iframe do Google desenha um "G" enorme antes de carregar o próprio CSS:
       // fica invisível (com um contorno no lugar) até terminar de carregar.

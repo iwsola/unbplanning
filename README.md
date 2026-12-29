@@ -73,7 +73,8 @@ Entre com o Google para ter as grades no PC e no celular, ou use como convidado.
 | Camada | Tecnologia | Por quê |
 | --- | --- | --- |
 | **Front-end** | HTML, CSS e JavaScript puros, sem framework e sem build | O site é só leitura de JSON e manipulação de DOM. Sem dependências, ele carrega rápido e roda em qualquer hospedagem estática. |
-| **Estilo** | CSS com variáveis (`:root` e `[data-tema="escuro"]`) | Um único arquivo para os temas claro e escuro. |
+| **Estilo** | CSS com variáveis (`:root` e `[data-tema="escuro"]`) | Um único arquivo para os temas claro e escuro. As regras de cor, letra, botões e cartões estão em [docs/identidade-visual.md](docs/identidade-visual.md). |
+| **Letra** | Google Sans, servida pelo próprio site | Licença aberta (OFL), um arquivo de 35 KB em `site/fontes/`, sem chamada a servidor de terceiros. |
 | **Exportar PNG** | Canvas 2D nativo | Desenha a grade direto no canvas, sem `html2canvas` nem outra biblioteca. |
 | **Persistência** | `localStorage` + Supabase (Postgres) | Como convidado, as grades ficam só no navegador. Com login, sincronizam numa tabela protegida por RLS. |
 | **Login** | Botão oficial do Google (Google Identity Services) + Supabase Auth | O Google entrega um ID token assinado (com nonce) e o Supabase cria a sessão. A janela do Google mostra o endereço do site. |
@@ -262,6 +263,7 @@ unbplanning/
 │   ├── privacidade.html, termos.html
 │   ├── vendor/            # supabase-js servido do próprio site
 │   ├── estilo.css         # temas claro e escuro
+│   ├── fontes/            # Google Sans (licença OFL)
 │   ├── img/               # logo e fotos do campus (CC BY 2.0)
 │   └── dados/             # JSON gerados pelo extrator
 ├── coletor/coletor.js     # coleta no navegador (SIGAA)
@@ -275,7 +277,7 @@ unbplanning/
 ├── supabase/migrations/   # tabelas grades e perfis, RLS e apagar_minha_conta()
 ├── dados/grade.db         # banco SQLite
 ├── tests/                 # pytest
-├── docs/img/              # imagens deste README
+├── docs/                  # identidade visual e imagens deste README
 └── vercel.json
 ```
 
