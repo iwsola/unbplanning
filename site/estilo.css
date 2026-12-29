@@ -192,6 +192,7 @@ h2 { font-size: 1.1rem; margin: 0; }
 .hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .hero .botao-principal { background: #fff; color: #003366; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
 .hero .botao-principal:hover { background: #eef4ff; }
+:root[data-tema="escuro"] .hero .botao-principal { color: #fff; }
 .botao-fantasma { color: #fff; text-decoration: none; font-weight: 600; padding: 14px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .35); }
 .botao-fantasma:hover { background: rgba(255, 255, 255, .1); }
 .hero-credito { position: absolute; z-index: 1; right: 16px; bottom: 10px; margin: 0; font-size: .7rem; color: rgba(255, 255, 255, .7); }
@@ -860,4 +861,14 @@ body > aside.ajuda.completo { width: min(920px, 100vw); }
 @media (max-width: 640px) {
   .importar-historico { flex-direction: column; align-items: stretch; }
   .historico-listas .lista-feitas { max-height: none; }
+}
+
+/* Capa no celular: conteúdo centralizado e crédito da foto longe da borda. */
+@media (max-width: 640px) {
+  .pagina-inicio .hero-conteudo { width: 100%; padding: 32px 24px 88px; text-align: center; }
+  .pagina-inicio .hero-titulo { text-wrap: balance; }
+  .pagina-inicio .hero-texto { margin-inline: auto; text-wrap: pretty; }
+  .pagina-inicio .hero-acoes { justify-content: center; }
+  .pagina-inicio .hero-acoes .botao-grande { width: 100%; max-width: 300px; }
+  .hero-credito { left: 24px; right: 24px; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; line-height: 1.45; text-wrap: balance; }
 }
