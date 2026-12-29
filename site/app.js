@@ -1036,14 +1036,15 @@ function renderGrade() {
           onclick: (ev) => abrirMenuCelula(ev.currentTarget, d, k),
         });
         const choque = itens.length > 1;
+        const junta = juntarBloco(ocupacao, d, k, linhas.map(([x]) => x), (x) => x.codigo || x.fixo);
         return el('td', { class: choque ? 'choque' : null },
           itens.map(({ codigo, t, previa, fixo, i }) => fixo ? el('button', {
-            type: 'button', class: 'bloco fixo', title: `${fixo.nome} · ${descreverCompromisso(fixo)}`,
+            type: 'button', class: `bloco fixo${junta.classe}`, title: `${fixo.nome} · ${descreverCompromisso(fixo)}`,
             onclick: (ev) => abrirMenuCelula(ev.currentTarget, d, k, i),
-          }, fixo.nome) : el('div', {
-            class: `bloco${previa ? ' previa' : ''}`, style: `--cor:${corDe(codigo)}`,
+          }, junta.ordem ? '\u00a0' : fixo.nome) : el('div', {
+            class: `bloco${previa ? ' previa' : ''}${junta.classe}`, style: `--cor:${corDe(codigo)}`,
             title: `${codigo} ${comps[codigo]?.nome || ''} · Turma ${t.turma} · ${t.local || ''}`,
-          }, codigo)));
+          }, junta.ordem === 0 ? codigo : junta.ordem === 1 ? `T${t.turma}` : '\u00a0')));
       })));
   }
   tab.append(corpo);
@@ -1234,7 +1235,7 @@ function exportarGrade(formato = 'png') {
 
   const L = 1200, M = 48, colHora = 150, altLinha = 40;
   const colDia = (L - 2 * M - colHora) / dias.length;
-  const fonte = (peso, tam) => `${peso} ${tam}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const fonte = (peso, tam) => `${peso} ${tam}px ${FONTE}`;
   const medir = document.createElement('canvas').getContext('2d');
   // Legenda: uma linha por disciplina, quebrada se for longa.
   const larguraTexto = L - 2 * M - 28;
@@ -1277,7 +1278,7 @@ function exportarGrade(formato = 'png') {
   const curso = estado.indice.cursos.find((c) => c.id === estado.curso);
   const cur = curso?.curriculos.find((r) => r.id === estado.curriculo);
   const ch = cods.reduce((s, c) => s + (comps[c]?.ch || 0), 0);
-  ctx.fillStyle = '#003366'; ctx.fillRect(0, 0, L, 8);
+  ctx.fillStyle = '#0b57d0'; ctx.fillRect(0, 0, L, 6);
   ctx.fillStyle = '#111827'; ctx.font = fonte(700, 30);
   ctx.fillText(g ? g.nome : 'Minha grade', M, M + 8);
   ctx.fillStyle = '#4b5563'; ctx.font = fonte(400, 17);
@@ -1344,9 +1345,14 @@ function exportarGrade(formato = 'png') {
         const w = (colDia - 6) / vizinhos;
         const x = M + colHora + colDia * i + 3 + w * pos, y = topoTabela + altLinha * (r + 1) + 3;
         const h = altLinha * (r2 - r + 1) - 6;
-        ctx.fillStyle = corDe(c); retangulo(x, y, w - (vizinhos > 1 ? 2 : 0), h, 6);
-        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-        ctx.font = fonte(700, vizinhos > 1 ? 12 : 15);
+        // Mesmo desenho do site: fundo claro na cor da matéria e um filete à esquerda.
+        const lb = w - (vizinhos > 1 ? 2 : 0);
+        ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, lb, h, 5); ctx.clip();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, lb, h);
+        ctx.fillStyle = corDe(c); ctx.globalAlpha = 0.15; ctx.fillRect(x, y, lb, h);
+        ctx.globalAlpha = 1; ctx.fillRect(x, y, 4, h); ctx.restore();
+        ctx.fillStyle = '#1f1f1f'; ctx.textAlign = 'center';
+        ctx.font = fonte(600, vizinhos > 1 ? 12 : 15);
         const t = estado.escolhidas[c];
         const meio = x + (w - (vizinhos > 1 ? 2 : 0)) / 2;
         if (h > 44 && vizinhos === 1) {

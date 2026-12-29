@@ -32,7 +32,21 @@ const rotuloHora = (k, ini, fim) => el('th', { class: 'hora', title: `${k}: ${in
   el('span', { class: 'faixa' }, el('span', {}, ini), el('span', { class: 'ate' }, '–'), el('span', { class: 'fim' }, fim)),
   el('small', {}, k));
 const HORA = Object.fromEntries(AULAS.map(([k, i, f]) => [k, { inicio: i, fim: f }]));
-const CORES = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
+// Todas têm contraste de texto (4,5:1) sobre branco.
+const CORES = ['#1967d2', '#188038', '#a8328a', '#c04a12', '#7347c8', '#0b7285', '#8a6100', '#c5221f', '#4653b0', '#5a7016'];
+const FONTE = '"Google Sans", "Segoe UI", Roboto, system-ui, sans-serif';
+
+// Aulas seguidas da mesma matéria, sozinhas na célula, viram um bloco contínuo na grade.
+// ocup: {"2M1": [itens]}; chave(item) identifica a matéria.
+// → {classe: ' segue continua', ordem: posição desta aula dentro do bloco (0 = primeira)}
+function juntarBloco(ocup, dia, aula, linhas, chave) {
+  const dono = (i) => { const l = ocup[dia + linhas[i]]; return l?.length === 1 ? chave(l[0]) : null; };
+  const i = linhas.indexOf(aula), eu = dono(i);
+  if (eu == null) return { classe: '', ordem: 0 };
+  let ordem = 0;
+  while (i - ordem > 0 && dono(i - ordem - 1) === eu) ordem++;
+  return { classe: (i + 1 < linhas.length && dono(i + 1) === eu ? ' segue' : '') + (ordem ? ' continua' : ''), ordem };
+}
 
 function descreverHorario(codigo) {
   if (!codigo) return 'Sem horário definido';
